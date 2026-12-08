@@ -72,7 +72,10 @@ async function generatePlayerName(
 
   // 名前はランキングに公開されるので、識別値と同じく鍵付きで導く。
   // 同じ利用者が同じ名前になるように日付は混ぜない。
-  const hash = await hmacSha256(secret, `player-name:${ip}-${userAgent}-${acceptLanguage}`);
+  const hash = await hmacSha256(
+    secret,
+    JSON.stringify(["player-name", ip, userAgent, acceptLanguage])
+  );
 
   const adjIndex = parseInt(hash.slice(0, 8), 16) % adjectives.length;
   const animalIndex = parseInt(hash.slice(8, 16), 16) % animals.length;
@@ -351,8 +354,7 @@ async function handleRankingAction(c: AppContext) {
     // 投票間隔制限（5秒）- 同じユーザーからの連続投票を防止
     const VOTE_INTERVAL_SECONDS = 5;
     const userHash = await getViewerHash(c);
-    const secret = c.env.USER_HASH_SECRET;
-    if (!userHash || !secret) {
+    if (!userHash) {
       return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
     }
 
@@ -360,6 +362,8 @@ async function handleRankingAction(c: AppContext) {
     if (!name) {
       const userAgent = c.req.header("User-Agent") || "";
       const acceptLanguage = c.req.header("Accept-Language") || "";
+      // 識別値が作れている = 鍵は設定済み
+      const secret = c.env.USER_HASH_SECRET!;
       name = await generatePlayerName(secret, getClientIp(c), userAgent, acceptLanguage);
     }
 

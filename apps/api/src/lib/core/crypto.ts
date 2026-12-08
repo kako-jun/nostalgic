@@ -117,6 +117,6 @@ export async function generateUserHash(
   date?: string
 ): Promise<string> {
   const today = date || new Date().toISOString().split("T")[0];
-  const hash = await hmacSha256(secret, `${ip}:${userAgent}:${today}`);
+  const hash = await hmacSha256(secret, JSON.stringify([ip, userAgent, today]));
   return hash.substring(0, 16);
 }

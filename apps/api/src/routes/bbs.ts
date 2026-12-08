@@ -574,7 +574,8 @@ async function handleBBSAction(c: AppContext) {
         .bind(JSON.stringify(newMetadata), `bbs:${id}`)
         .run();
 
-      const messages = await getMessages(db, id, await getViewerHash(c));
+      // オーナー操作は利用者を識別しない（isOwn は false）
+      const messages = await getMessages(db, id, null);
       return c.json(
         {
           success: true,
@@ -632,8 +633,8 @@ async function handleBBSAction(c: AppContext) {
       return c.json({ error: "Message not found" }, 404);
     }
 
-    // User mode: check ownership
-    const viewerHash = await getViewerHash(c);
+    // User mode: check ownership（オーナー操作は利用者を識別しない）
+    const viewerHash = isOwner ? null : await getViewerHash(c);
     if (!isOwner) {
       if (!viewerHash) {
         return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
@@ -703,8 +704,8 @@ async function handleBBSAction(c: AppContext) {
       return c.json({ error: "Message not found" }, 404);
     }
 
-    // User mode: check ownership
-    const viewerHash = await getViewerHash(c);
+    // User mode: check ownership（オーナー操作は利用者を識別しない）
+    const viewerHash = isOwner ? null : await getViewerHash(c);
     if (!isOwner) {
       if (!viewerHash) {
         return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);

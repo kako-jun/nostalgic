@@ -199,6 +199,187 @@ test("isOwn は自分の投稿だけ true、他人は編集・削除できない
   assert.equal((await call(env, BOB, remove)).status, 200);
 });
 
+// 同じ UA で別 IP / 同じ IP で別 UA は別の利用者
+for (const [label, differs] of [
+  ["同じ UA で別 IP", "CF-Connecting-IP"],
+  ["同じ IP で別 UA", "User-Agent"],
+] as const) {
+  test(`${label}の利用者は本人扱いされない`, async () => {
+    const ALICE = person("alice");
+    const OTHER = { ...ALICE, [differs]: person("other")[differs] };
+    const { db, sqlite } = makeDb();
+    const env = { DB: db, USER_HASH_SECRET: SECRET };
+    const ids = await setup(env);
+    sqlite.prepare("UPDATE services SET metadata = '{}'").run();
+    const posted = await call(env, ALICE, `/bbs?action=post&id=${ids.bbs}&message=hello`);
+    const target = `id=${ids.bbs}&messageId=${posted.json().data.messages[0].id}`;
+
+    const seen = await call(env, OTHER, `/bbs?action=get&id=${ids.bbs}`);
+    assert.equal(seen.json().data.messages[0].isOwn, false);
+    assert.equal((await call(env, OTHER, `/bbs?action=update&${target}&message=x`)).status, 403);
+    assert.equal((await call(env, OTHER, `/bbs?action=remove&${target}`)).status, 403);
+  });
+}
+
+test("メッセージ応答の項目は固定で、識別値の一部も含まない", async () => {
+  const ALICE = person("alice");
+  const { db, sqlite, storedHashes } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: SECRET };
+  const ids = await setup(env);
+  sqlite.prepare("UPDATE services SET metadata = '{}'").run();
+
+  const posted = await call(
+    env,
+    ALICE,
+    `/bbs?action=post&id=${ids.bbs}&message=hello&standardValue=a&incrementalValue=b&emoteValue=c`
+  );
+  const target = `id=${ids.bbs}&messageId=${posted.json().data.messages[0].id}`;
+  const responses = [
+    posted,
+    await call(env, ALICE, `/bbs?action=get&id=${ids.bbs}`),
+    await call(env, ALICE, `/bbs?action=get&${owner("bbs")}`),
+    await call(env, ALICE, `/bbs?action=update&${owner("bbs")}&title=renamed`),
+    await call(env, ALICE, `/bbs?action=update&${target}&message=x`),
+  ];
+  // オーナーの update は利用者を識別しない
+  assert.equal(responses[3].json().data.messages[0].isOwn, false);
+  const [hash] = storedHashes();
+  for (const res of responses) {
+    const { messages } = res.json().data;
+    assert.equal(messages.length, 1);
+    assert.deepEqual(Object.keys(messages[0]).sort(), [
+      "author",
+      "emoteValue",
+      "id",
+      "incrementalValue",
+      "isOwn",
+      "message",
+      "standardValue",
+      "timestamp",
+    ]);
+    // 先頭・末尾など 8 桁の断片も現れない
+    for (let i = 0; i + 8 <= hash.length; i++) {
+      assert.ok(!res.text.includes(hash.slice(i, i + 8)), res.text);
+    }
+  }
+});
+
+test("識別値のない投稿は誰のものでもなく、本人操作は 403", async () => {
+  const ALICE = person("alice");
+  const { db, sqlite } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: SECRET };
+  const ids = await setup(env);
+  sqlite.prepare("UPDATE services SET metadata = '{}'").run();
+  const posted = await call(env, ALICE, `/bbs?action=post&id=${ids.bbs}&message=hello`);
+  const target = `id=${ids.bbs}&messageId=${posted.json().data.messages[0].id}`;
+  sqlite.prepare("UPDATE bbs_messages SET user_hash = NULL").run();
+
+  // 鍵の有無によらず false
+  for (const e of [env, { DB: db }]) {
+    const seen = await call(e, ALICE, `/bbs?action=get&id=${ids.bbs}`);
+    assert.equal(seen.json().data.messages[0].isOwn, false);
+  }
+  assert.equal((await call(env, ALICE, `/bbs?action=update&${target}&message=x`)).status, 403);
+  assert.equal((await call(env, ALICE, `/bbs?action=remove&${target}`)).status, 403);
+});
+
+test("別の掲示板の messageId では削除できない", async (t) => {
+  const ALICE = person("alice");
+  t.mock.method(globalThis, "fetch", async () => new Response("ok"));
+  const { db, sqlite } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: SECRET };
+  const ids = await setup(env);
+  const other = await call(
+    env,
+    ALICE,
+    `/bbs?action=create&url=https://example.com/other&token=${TOKEN}`
+  );
+  const otherId = other.json().id;
+  const posted = await call(env, ALICE, `/bbs?action=post&id=${ids.bbs}&message=hello`);
+  const messageId = posted.json().data.messages[0].id;
+
+  for (const path of [
+    `/bbs?action=remove&id=${otherId}&messageId=${messageId}`,
+    `/bbs?action=remove&${owner("other")}&messageId=${messageId}`,
+  ]) {
+    assert.equal((await call(env, ALICE, path)).status, 404, path);
+  }
+  const left = sqlite.prepare("SELECT COUNT(*) AS n FROM bbs_messages").get();
+  assert.equal(left?.n, 1);
+});
+
+test("yokoso・sumByPrefix・lookup の応答にも識別値は含まれない", async (t) => {
+  const ALICE = person("alice");
+  t.mock.method(globalThis, "fetch", async () => new Response("ok"));
+  const { db, storedHashes } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: SECRET };
+  const ids = await setup(env);
+  const responses: string[] = [];
+  const run = async (path: string, body?: unknown) => {
+    const res = await call(env, ALICE, path, body);
+    assert.equal(res.status, 200, `${path}: ${res.text}`);
+    responses.push(res.text);
+    return res;
+  };
+  // 保存された識別値がある状態にする
+  await run(`/visit?action=increment&id=${ids.visit}`);
+  await run(`/like?action=toggle&id=${ids.like}`);
+  await run(`/bbs?action=post&id=${ids.bbs}&message=hello`);
+
+  const created = await run(`/yokoso?action=create&${owner("yokoso")}&message=hi`);
+  for (const format of ["json", "text", "image"]) {
+    await run(`/yokoso?action=get&id=${created.json().id}&format=${format}`);
+  }
+  await run(`/yokoso?action=get&${owner("yokoso")}`);
+  await run(`/yokoso?action=update&${owner("yokoso")}&message=hello`);
+  for (const service of ["visit", "like"]) {
+    await run(`/${service}?action=sumByPrefix&prefix=${ids[service].slice(0, 3)}`);
+  }
+  for (const service of ["visit", "like", "ranking", "bbs", "yokoso"]) {
+    await run(`/${service}?action=lookup&${owner(service)}`);
+    await run(`/${service}?action=batchLookup`, {
+      urls: [`https://example.com/${service}`],
+      token: TOKEN,
+    });
+  }
+
+  const hashes = storedHashes();
+  assert.ok(hashes.length > 0);
+  for (const text of responses) {
+    assert.doesNotMatch(text, /userHash|user_hash/i);
+    for (const hash of hashes) assert.ok(!text.includes(hash), text);
+  }
+});
+
+test("CORS: 読み取りはどの origin にも開き、資格情報つきは許可しない", async () => {
+  const ALICE = person("alice");
+  const { db, sqlite } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: SECRET };
+  const ids = await setup(env);
+  sqlite.prepare("UPDATE services SET metadata = '{}'").run();
+  const cors = async (path: string, origin: string, init: RequestInit = {}) => {
+    const headers = { ...ALICE, Origin: origin, "Content-Type": "application/json" };
+    const res = await app.request(path, { ...init, headers }, env);
+    assert.equal(res.headers.get("Access-Control-Allow-Credentials"), null, path);
+    return res.headers.get("Access-Control-Allow-Origin");
+  };
+  const third = "https://third.example";
+  const admin = "https://nostalgic.llll-ll.com";
+  const get = `/bbs?action=get&id=${ids.bbs}`;
+  assert.equal(await cors(get, third), "*");
+  assert.equal(await cors(get, third, { method: "OPTIONS" }), "*");
+  assert.equal(
+    await cors("/like?action=batchGet", third, {
+      method: "POST",
+      body: JSON.stringify({ ids: [ids.like] }),
+    }),
+    "*"
+  );
+  // それ以外の POST は管理 UI の origin だけ
+  assert.equal(await cors(get, third, { method: "POST", body: "{}" }), null);
+  assert.equal(await cors(get, admin, { method: "POST", body: "{}" }), admin);
+});
+
 test("利用者ごとに変わる応答は共有キャッシュされない", async () => {
   const ALICE = person("alice");
   const { db, sqlite } = makeDb();

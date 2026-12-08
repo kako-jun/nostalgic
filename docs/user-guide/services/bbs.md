@@ -249,7 +249,7 @@ GET /bbs?action=get&id={ID}&limit={LIMIT}&format={FORMAT}&width={WIDTH}
 
 Note: In GitHub README, the image links to a page where users can post messages.
 
-Every message in a JSON response (`get`, `post`, `update`, `remove`) has `isOwn`, which is `true` when the requester is the author (same IP+UserAgent, same day). The identifier used for this check is never returned. `currentUserHash` is always `null`; it remains only for older cached copies of the Web Component and should not be used. These responses are sent with `Cache-Control: private, no-store`.
+Every message in a JSON response (`get`, `post`, `update`, `remove`) has `isOwn`, which is `true` when the requester is the author (same IP+UserAgent, same day). Responses to owner `update` / `remove` (`url` + `token`) do not identify the requester, so `isOwn` is `false` there. The identifier used for this check is never returned. `currentUserHash` is always `null`; it remains only for older cached copies of the Web Component and should not be used. These responses are sent with `Cache-Control: private, no-store`.
 
 **JSON Response:**
 

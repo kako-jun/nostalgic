@@ -193,6 +193,20 @@ async function handleLikeAction(c: AppContext) {
       return c.json({ error: "Like service not found" }, 404);
     }
 
+    const format = getParam("format") || "json";
+
+    if (format === "text") {
+      return c.text(String(await getTotalLikes(db, id)));
+    }
+
+    if (format === "image") {
+      const svg = generateLikeSVG(String(await getTotalLikes(db, id)));
+      return c.body(svg, 200, {
+        "Content-Type": "image/svg+xml",
+        "Cache-Control": "no-cache",
+      });
+    }
+
     const userHash = await getViewerHash(c);
     const today = getTodayDateString();
 
@@ -200,20 +214,6 @@ async function handleLikeAction(c: AppContext) {
       getTotalLikes(db, id),
       getUserLikeState(db, id, userHash, today),
     ]);
-
-    const format = getParam("format") || "json";
-
-    if (format === "text") {
-      return c.text(String(total));
-    }
-
-    if (format === "image") {
-      const svg = generateLikeSVG(String(total));
-      return c.body(svg, 200, {
-        "Content-Type": "image/svg+xml",
-        "Cache-Control": "no-cache",
-      });
-    }
 
     const metadata = JSON.parse((like as { metadata: string }).metadata || "{}");
     return c.json(

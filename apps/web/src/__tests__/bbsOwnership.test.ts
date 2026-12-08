@@ -12,7 +12,9 @@ import vm from "node:vm";
 
 const source = readFileSync(resolve(__dirname, "../../public/components/bbs.js"), "utf8");
 
-function renderMessages(data: Record<string, unknown>): string {
+type Globals = Record<string, unknown>;
+
+function createComponent(data: Record<string, unknown>, globals: Globals = {}) {
   let Component: (new () => Record<string, unknown>) | undefined;
   const element = () => ({
     textContent: "",
@@ -47,9 +49,15 @@ function renderMessages(data: Record<string, unknown>): string {
     URL,
     setTimeout,
     clearTimeout,
+    ...globals,
   });
   const component = new Component!();
   component.bbsData = { ...data, pagination: { page: 1, perPage: 20, totalPages: 1 } };
+  return component;
+}
+
+function renderMessages(data: Record<string, unknown>): string {
+  const component = createComponent(data);
   (component.render as () => void).call(component);
   return (component.shadowRoot as { innerHTML: string }).innerHTML;
 }
@@ -78,5 +86,64 @@ describe("bbs.js: 編集・削除の操作", () => {
     const html = renderMessages({ messages: [message("unknown")] });
     expect(html).not.toContain("editMessage('unknown')");
     expect(html).not.toContain("deleteMessage('unknown')");
+  });
+});
+
+describe("bbs.js: editMessage / deleteMessage のガード", () => {
+  type Component = {
+    t: Record<string, string>;
+    editMode?: boolean;
+    shadowRoot: { querySelector: (selector: string) => unknown };
+    showMessage: (text: string) => void;
+    editMessage: (id: string) => void;
+    deleteMessage: (id: string) => Promise<void>;
+  };
+
+  // フォーム・confirm・fetch を観測できるコンポーネントを作る（confirm は常にキャンセル）
+  function guarded(extra: Record<string, unknown>) {
+    const calls = { confirm: 0, fetch: 0, shown: [] as string[] };
+    const component = createComponent(
+      { messages: [message("target", extra)] },
+      {
+        confirm: () => {
+          calls.confirm++;
+          return false;
+        },
+        fetch: async () => {
+          calls.fetch++;
+          return { json: async () => ({}) };
+        },
+      }
+    ) as unknown as Component;
+    const input = { value: "" };
+    component.shadowRoot.querySelector = (selector) =>
+      selector === "#message-author" || selector === "#message-content" ? input : null;
+    component.showMessage = (text) => {
+      calls.shown.push(text);
+    };
+    return { component, calls };
+  }
+
+  test.each([{ isOwn: false }, {}, { isOwn: "true" }])(
+    "本人でない投稿 %o は拒む",
+    async (extra) => {
+      const { component, calls } = guarded(extra);
+      component.editMessage("target");
+      await component.deleteMessage("target");
+      expect(component.editMode).not.toBe(true);
+      expect(calls.shown).toEqual([component.t.noEditPermission, component.t.noDeletePermission]);
+      expect(calls.confirm).toBe(0);
+      expect(calls.fetch).toBe(0);
+    }
+  );
+
+  test("本人の投稿は編集モードになり、削除は確認を出す", async () => {
+    const { component, calls } = guarded({ isOwn: true });
+    component.editMessage("target");
+    await component.deleteMessage("target");
+    expect(component.editMode).toBe(true);
+    expect(calls.shown).toEqual([]);
+    expect(calls.confirm).toBe(1);
+    expect(calls.fetch).toBe(0);
   });
 });

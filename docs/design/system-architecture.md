@@ -53,6 +53,7 @@ Cookie もアカウントも使わず、IP + User-Agent + 日付（UTC）から�
 - BBS の `get` が返す `currentUserHash` は常に `null`。ブラウザや CDN に残る古い `bbs.js` が
   他人の投稿に編集・削除を出さないための項目なので、削除しない
 - ランキングの自動プレイヤー名も同じ鍵から導く（日付は混ぜないので、同じ利用者は同じ名前になる）
+- オーナーの `update` / `remove` は利用者を識別しない（応答の `isOwn` は `false`）
 - 利用者ごとに内容が変わる応答（`liked` / `isOwn` / `duplicate`）には
   `Cache-Control: private, no-store` を付ける（`PER_VIEWER_HEADERS`）
 
@@ -87,6 +88,35 @@ pnpm exec wrangler secret list   # USER_HASH_SECRET があることを確認
 鍵を替えると識別値がすべて変わる。その日のうちは、同じ利用者が訪問・いいねをもう一度数えられ、
 当日の自分の投稿を本人として編集・削除できなくなる（オーナー操作は可能）。
 自動プレイヤー名も変わる。
+
+### 初回の本番反映
+
+鍵付きの生成を最初に本番へ反映するときも識別値がすべて変わるので、鍵を替えたときと同じ影響が出る。
+
+- 反映日の訪問・いいねは、同じ利用者がもう一度数えられる
+- 反映日の反映前の投稿は、本人として編集・削除できない（オーナー操作は可能）
+- ランキングの自動プレイヤー名が変わる
+
+手順:
+
+1. `USER_HASH_SECRET` を登録して `secret list` で確認する（上記）
+2. PR をマージする。マージで web（`bbs.js` を含む）は自動で本番へ反映される
+3. 直後に API をデプロイする（`cd apps/api && pnpm run deploy`）。API が古い間は
+   新しい `bbs.js` に `isOwn` が届かず、編集・削除の操作が出ない
+4. 反映時刻（UTC）を控える
+
+過去分の整理は、反映日（UTC）の翌日以降に、反映前の行だけを対象にして行う。
+`<反映時刻>` は `YYYY-MM-DD HH:MM:SS`（UTC）、`<反映日>` は `YYYY-MM-DD`（UTC）に置き換える。
+
+```bash
+cd apps/api
+pnpm exec wrangler d1 execute nostalgic-db --remote \
+  --command "UPDATE bbs_messages SET user_hash = NULL WHERE created_at < '<反映時刻>'"
+pnpm exec wrangler d1 execute nostalgic-db --remote \
+  --command "DELETE FROM daily_actions WHERE date <= '<反映日>'"
+```
+
+`user_hash` が `NULL` の投稿は誰の `isOwn` も `false` になり、オーナーだけが編集・削除できる。
 
 ## 読み取りと書き込みの境界
 
