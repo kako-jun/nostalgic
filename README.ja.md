@@ -196,7 +196,7 @@ https://api.nostalgic.llll-ll.com/yokoso?action=create&url=https://yoursite.com&
 
 - **サービスURL**（識別子のみ、追跡には使用しません）
 - **秘密トークン**（SHA256でハッシュ化）
-- **ユーザー識別**（IP + UserAgentハッシュ、重複防止と投稿者確認用）
+- **ユーザー識別**（IP + UserAgentの鍵付きハッシュ、重複防止と投稿者確認用。応答には含めません）
 - **サービスデータ**（カウント、いいね、スコア、メッセージ - 個人情報なし）
 
 ### 収集しないデータ:

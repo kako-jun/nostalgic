@@ -58,7 +58,7 @@ Message board with customizable options and author-based editing.
 
 - **Owner Token**: 8-16 character secret for service management
 - **Public ID**: Safe identifier for display/interaction (format: `domain-hash8`)
-- **User Hash**: IP+UserAgent for duplicate prevention and authorship
+- **User Hash**: keyed hash of IP+UserAgent+date for duplicate prevention and authorship (server-side only, never returned)
 
 ### Security Features
 
@@ -90,6 +90,7 @@ All services support webhook functionality for real-time event notifications:
 All errors are returned as JSON.
 
 - **4xx**: `{"error": "<reason>"}` — e.g. `already exists`, validation failures
+- **503**: `{"error": "User identification is not configured"}` — the server has no identification key, so actions that need to identify the requester are unavailable
 - **500**: `{"error": "Internal Server Error"}` for unexpected server errors (always JSON, never text/plain)
 
 ## Try the Demos

@@ -59,6 +59,8 @@ temp/
 
 # Cloudflare
 .wrangler/
+.dev.vars
+.dev.vars.*
 .open-next/
 
 # pnpm

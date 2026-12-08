@@ -76,7 +76,7 @@ GET /bbs?action=post&id={ID}&author={AUTHOR}&message={MESSAGE}&standardValue={VA
         "standardValue": "Japan",
         "incrementalValue": "General",
         "emoteValue": "https://example.com/emote.png",
-        "userHash": "a1b2c3d4",
+        "isOwn": true,
         "timestamp": "2025-08-13T10:00:00Z"
       }
     ]
@@ -249,6 +249,8 @@ GET /bbs?action=get&id={ID}&limit={LIMIT}&format={FORMAT}&width={WIDTH}
 
 Note: In GitHub README, the image links to a page where users can post messages.
 
+Every message in a JSON response (`get`, `post`, `update`, `remove`) has `isOwn`, which is `true` when the requester is the author (same IP+UserAgent, same day). The identifier used for this check is never returned. `currentUserHash` is always `null`; it remains only for older cached copies of the Web Component and should not be used. These responses are sent with `Cache-Control: private, no-store`.
+
 **JSON Response:**
 
 ```json
@@ -268,11 +270,11 @@ Note: In GitHub README, the image links to a page where users can post messages.
         "standardValue": "Japan",
         "incrementalValue": "General",
         "emoteValue": "https://example.com/emote.png",
-        "userHash": "a1b2c3d4",
+        "isOwn": true,
         "timestamp": "2025-08-13T10:00:00Z"
       }
     ],
-    "currentUserHash": "b2c3d4e5",
+    "currentUserHash": null,
     "settings": {
       "standardSelect": { "label": "カテゴリ", "options": ["質問", "雑談", "報告"] },
       "incrementalSelect": null,
@@ -312,7 +314,7 @@ GET /bbs?action=get&url={URL}&token={TOKEN}&limit=100
     "messagesPerPage": 20,
     "totalMessages": 1,
     "messages": [...],
-    "currentUserHash": "b2c3d4e5",
+    "currentUserHash": null,
     "settings": {
       "webhookUrl": "https://hooks.example.com/notify",
       "standardSelect": { "label": "カテゴリ", "options": ["質問", "雑談", "報告"] },
@@ -559,5 +561,5 @@ This prevents TypeScript build errors when using Web Components in React/Next.js
 - Message authorship verified by IP+UserAgent hash
 - Owner token required for BBS creation and management
 - Authors can only edit their own messages
-- IP addresses are hashed for privacy
+- IP addresses are hashed with a server-side secret key, and the hash is never included in responses or webhooks
 - Message content length limited to 420 characters

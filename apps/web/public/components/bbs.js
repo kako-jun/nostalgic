@@ -1043,7 +1043,7 @@ class NostalgicBBS extends HTMLElement {
                   <div class="message-time-actions">
                     <span class="message-time">${this.formatDate(message.timestamp)}</span>
                     ${
-                      message.userHash === this.bbsData.currentUserHash
+                      message.isOwn === true
                         ? `
                     <div class="message-actions">
                       <button class="edit-btn" onclick="this.getRootNode().host.editMessage('${message.id}')">
@@ -1361,7 +1361,7 @@ class NostalgicBBS extends HTMLElement {
       let apiUrl;
 
       if (this.editMode && this.editingMessageId) {
-        // 編集モード（userHashによる認証はAPI側で行う）
+        // 編集モード（投稿者の確認はAPI側で行う）
         apiUrl = `${baseUrl}/bbs?action=update&id=${encodeURIComponent(id)}&messageId=${encodeURIComponent(this.editingMessageId)}&author=${encodeURIComponent(author)}&message=${encodeURIComponent(message)}${standardValue ? `&standardValue=${encodeURIComponent(standardValue)}` : ""}${incrementalValue ? `&incrementalValue=${encodeURIComponent(incrementalValue)}` : ""}${emoteValue ? `&emoteValue=${encodeURIComponent(emoteValue)}` : ""}`;
       } else {
         // 新規投稿モード
@@ -1495,14 +1495,14 @@ class NostalgicBBS extends HTMLElement {
 
   // メッセージ編集
   editMessage(messageId) {
-    // currentUserHashとメッセージのuserHashを比較して権限確認
+    // 自分の投稿かどうかは API が判定して返す（最終的な権限確認も API 側）
     const message = this.bbsData.messages.find((m) => m.id === messageId);
     if (!message) {
       this.showMessage(this.t.messageNotFound);
       return;
     }
 
-    if (message.userHash !== this.bbsData.currentUserHash) {
+    if (message.isOwn !== true) {
       this.showMessage(this.t.noEditPermission);
       return;
     }
@@ -1544,14 +1544,14 @@ class NostalgicBBS extends HTMLElement {
 
   // メッセージ削除
   async deleteMessage(messageId) {
-    // currentUserHashとメッセージのuserHashを比較して権限確認
+    // 自分の投稿かどうかは API が判定して返す（最終的な権限確認も API 側）
     const message = this.bbsData.messages.find((m) => m.id === messageId);
     if (!message) {
       this.showMessage(this.t.messageNotFound);
       return;
     }
 
-    if (message.userHash !== this.bbsData.currentUserHash) {
+    if (message.isOwn !== true) {
       this.showMessage(this.t.noDeletePermission);
       return;
     }

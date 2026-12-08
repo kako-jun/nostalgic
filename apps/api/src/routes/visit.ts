@@ -22,7 +22,12 @@ import type { Context } from "hono";
 import { z } from "zod";
 import { hashToken, verifyToken, validateOwnerToken } from "../lib/core/auth.ts";
 import { generatePublicId } from "../lib/core/id.ts";
-import { generateUserHash } from "../lib/core/crypto.ts";
+import {
+  getViewerHash,
+  IDENTITY_UNAVAILABLE_ERROR,
+  PER_VIEWER_HEADERS,
+  type ViewerBindings,
+} from "../lib/core/viewer.ts";
 import { getTodayDateString, getYesterdayDateString, getDateRange } from "../lib/core/db.ts";
 import { DEFAULT_THEME, URL_CONST } from "../lib/core/constants.ts";
 import { chunkArray, BATCH_GET_CHUNK_SIZE } from "../lib/core/batch.ts";
@@ -30,9 +35,7 @@ import { sendWebHook, WebHookMessages } from "../lib/core/webhook.ts";
 import { runCreateBatch, AlreadyExistsError } from "../lib/core/storage.ts";
 import { batchLookupServices, lookupService, MAX_LOOKUP_BATCH_SIZE } from "../lib/core/lookup.ts";
 
-type Bindings = {
-  DB: D1Database;
-};
+type Bindings = ViewerBindings & { DB: D1Database };
 
 type CounterRecord = {
   id: string;
@@ -178,9 +181,10 @@ async function handleVisitAction(c: AppContext) {
     }
 
     // Generate user hash for duplicate prevention
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const userHash = await generateUserHash(ip, userAgent);
+    const userHash = await getViewerHash(c);
+    if (!userHash) {
+      return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+    }
     const today = getTodayDateString();
 
     // Check if already visited today
@@ -247,7 +251,11 @@ async function handleVisitAction(c: AppContext) {
       return c.text(displayValue);
     }
 
-    return c.json({ success: true, data: { ...data, duplicate: !!visited } });
+    return c.json(
+      { success: true, data: { ...data, duplicate: !!visited } },
+      200,
+      PER_VIEWER_HEADERS
+    );
   }
 
   // GET (owner mode: url + token / public mode: id)

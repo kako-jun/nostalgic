@@ -9,6 +9,7 @@ import yokosoRoute from "./routes/yokoso.ts";
 
 type Bindings = {
   DB: D1Database;
+  USER_HASH_SECRET?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
