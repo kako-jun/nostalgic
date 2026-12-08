@@ -20,7 +20,12 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { hashToken, verifyToken, validateOwnerToken } from "../lib/core/auth.ts";
 import { generatePublicId } from "../lib/core/id.ts";
-import { generateUserHash } from "../lib/core/crypto.ts";
+import {
+  getViewerHash,
+  IDENTITY_UNAVAILABLE_ERROR,
+  PER_VIEWER_HEADERS,
+  type ViewerBindings,
+} from "../lib/core/viewer.ts";
 import { getTodayDateString } from "../lib/core/db.ts";
 import { URL_CONST } from "../lib/core/constants.ts";
 import { chunkArray, BATCH_GET_CHUNK_SIZE } from "../lib/core/batch.ts";
@@ -28,7 +33,7 @@ import { sendWebHook, WebHookMessages } from "../lib/core/webhook.ts";
 import { runCreateBatch, AlreadyExistsError } from "../lib/core/storage.ts";
 import { batchLookupServices, lookupService, MAX_LOOKUP_BATCH_SIZE } from "../lib/core/lookup.ts";
 
-type Bindings = { DB: D1Database };
+type Bindings = ViewerBindings & { DB: D1Database };
 
 type LikeRecord = {
   id: string;
@@ -65,7 +70,7 @@ async function getTotalLikes(db: D1Database, id: string): Promise<number> {
 async function getUserLikeState(
   db: D1Database,
   id: string,
-  userHash: string,
+  userHash: string | null,
   today: string
 ): Promise<boolean> {
   const row = await db
@@ -148,9 +153,7 @@ async function handleLikeAction(c: AppContext) {
         return c.json({ error: "Invalid token" }, 403);
       }
 
-      const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-      const userAgent = c.req.header("User-Agent") || "";
-      const userHash = await generateUserHash(ip, userAgent);
+      const userHash = await getViewerHash(c);
       const today = getTodayDateString();
 
       const [total, isLiked] = await Promise.all([
@@ -159,19 +162,23 @@ async function handleLikeAction(c: AppContext) {
       ]);
 
       const metadata = JSON.parse((like as { metadata: string }).metadata || "{}");
-      return c.json({
-        success: true,
-        data: {
-          id: likeId,
-          url,
-          total,
-          liked: isLiked,
-          settings: {
-            webhookUrl: metadata.webhookUrl || null,
-            icon: metadata.icon || "heart",
+      return c.json(
+        {
+          success: true,
+          data: {
+            id: likeId,
+            url,
+            total,
+            liked: isLiked,
+            settings: {
+              webhookUrl: metadata.webhookUrl || null,
+              icon: metadata.icon || "heart",
+            },
           },
         },
-      });
+        200,
+        PER_VIEWER_HEADERS
+      );
     }
 
     const id = getParam("id");
@@ -186,9 +193,21 @@ async function handleLikeAction(c: AppContext) {
       return c.json({ error: "Like service not found" }, 404);
     }
 
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const userHash = await generateUserHash(ip, userAgent);
+    const format = getParam("format") || "json";
+
+    if (format === "text") {
+      return c.text(String(await getTotalLikes(db, id)));
+    }
+
+    if (format === "image") {
+      const svg = generateLikeSVG(String(await getTotalLikes(db, id)));
+      return c.body(svg, 200, {
+        "Content-Type": "image/svg+xml",
+        "Cache-Control": "no-cache",
+      });
+    }
+
+    const userHash = await getViewerHash(c);
     const today = getTodayDateString();
 
     const [total, isLiked] = await Promise.all([
@@ -196,25 +215,15 @@ async function handleLikeAction(c: AppContext) {
       getUserLikeState(db, id, userHash, today),
     ]);
 
-    const format = getParam("format") || "json";
-
-    if (format === "text") {
-      return c.text(String(total));
-    }
-
-    if (format === "image") {
-      const svg = generateLikeSVG(String(total));
-      return c.body(svg, 200, {
-        "Content-Type": "image/svg+xml",
-        "Cache-Control": "no-cache",
-      });
-    }
-
     const metadata = JSON.parse((like as { metadata: string }).metadata || "{}");
-    return c.json({
-      success: true,
-      data: { id, total, liked: isLiked, icon: metadata.icon || "heart" },
-    });
+    return c.json(
+      {
+        success: true,
+        data: { id, total, liked: isLiked, icon: metadata.icon || "heart" },
+      },
+      200,
+      PER_VIEWER_HEADERS
+    );
   }
 
   // LOOKUP (owner URL lookup - lightweight id check, no like values payload)
@@ -370,9 +379,10 @@ async function handleLikeAction(c: AppContext) {
       return c.json({ error: "Like service not found" }, 404);
     }
 
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const userHash = await generateUserHash(ip, userAgent);
+    const userHash = await getViewerHash(c);
+    if (!userHash) {
+      return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+    }
     const today = getTodayDateString();
 
     const isLiked = await getUserLikeState(db, id, userHash, today);
@@ -417,7 +427,7 @@ async function handleLikeAction(c: AppContext) {
       sendWebHook(metadata.webhookUrl, "like.toggle", message, { id, total, liked: newState });
     }
 
-    return c.json({ success: true, data: { id, total, liked: newState } });
+    return c.json({ success: true, data: { id, total, liked: newState } }, 200, PER_VIEWER_HEADERS);
   }
 
   // UPDATE (owner only) - update settings
@@ -622,9 +632,7 @@ async function handleLikeAction(c: AppContext) {
     }
 
     const uniqueIds = [...new Set(ids)];
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const userHash = await generateUserHash(ip, userAgent);
+    const userHash = await getViewerHash(c);
     const today = getTodayDateString();
 
     const data: Record<string, { id: string; total: number; liked: boolean }> = {};
@@ -674,7 +682,7 @@ async function handleLikeAction(c: AppContext) {
       }
     }
 
-    return c.json({ success: true, data });
+    return c.json({ success: true, data }, 200, PER_VIEWER_HEADERS);
   }
 
   return c.json(

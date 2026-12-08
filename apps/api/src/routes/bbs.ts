@@ -19,13 +19,18 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { hashToken, verifyToken, validateOwnerToken } from "../lib/core/auth.ts";
 import { generatePublicId } from "../lib/core/id.ts";
-import { generateUserHash } from "../lib/core/crypto.ts";
+import {
+  getViewerHash,
+  IDENTITY_UNAVAILABLE_ERROR,
+  PER_VIEWER_HEADERS,
+  type ViewerBindings,
+} from "../lib/core/viewer.ts";
 import { BBS } from "../lib/core/constants.ts";
 import { sendWebHook, WebHookMessages } from "../lib/core/webhook.ts";
 import { runCreateBatch, AlreadyExistsError } from "../lib/core/storage.ts";
 import { batchLookupServices, lookupService, MAX_LOOKUP_BATCH_SIZE } from "../lib/core/lookup.ts";
 
-type Bindings = { DB: D1Database };
+type Bindings = ViewerBindings & { DB: D1Database };
 
 type BBSRecord = {
   id: string;
@@ -57,7 +62,16 @@ async function getBBSByUrl(db: D1Database, url: string) {
     .first();
 }
 
-async function getMessages(db: D1Database, id: string, limit: number = 100) {
+/**
+ * 応答用のメッセージ一覧。投稿者の識別値は外に出さず、
+ * 閲覧者自身の投稿かどうか（isOwn）だけを返す。
+ */
+async function getMessages(
+  db: D1Database,
+  id: string,
+  viewerHash: string | null,
+  limit: number = 100
+) {
   const { results } = await db
     .prepare(
       `
@@ -80,7 +94,7 @@ async function getMessages(db: D1Database, id: string, limit: number = 100) {
       standardValue: selects.standardValue,
       incrementalValue: selects.incrementalValue,
       emoteValue: selects.emoteValue,
-      userHash: row.user_hash,
+      isOwn: viewerHash !== null && row.user_hash === viewerHash,
       timestamp: row.created_at + "Z",
     };
   });
@@ -159,32 +173,33 @@ async function handleBBSAction(c: AppContext) {
       }
 
       const metadata = JSON.parse((bbs as BBSRecord).metadata || "{}");
-      const messages = await getMessages(db, bbsId, limit);
+      const messages = await getMessages(db, bbsId, await getViewerHash(c), limit);
       const totalMessages = await getMessageCount(db, bbsId);
 
-      const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-      const userAgent = c.req.header("User-Agent") || "";
-      const currentUserHash = await generateUserHash(ip, userAgent);
-
-      return c.json({
-        success: true,
-        data: {
-          id: bbsId,
-          url,
-          title: metadata.title,
-          maxMessages: metadata.maxMessages,
-          messagesPerPage: metadata.messagesPerPage || 20,
-          totalMessages,
-          messages,
-          currentUserHash,
-          settings: {
-            webhookUrl: metadata.webhookUrl || null,
-            standardSelect: metadata.standardSelect || null,
-            incrementalSelect: metadata.incrementalSelect || null,
-            emoteSelect: metadata.emoteSelect || null,
+      return c.json(
+        {
+          success: true,
+          data: {
+            id: bbsId,
+            url,
+            title: metadata.title,
+            maxMessages: metadata.maxMessages,
+            messagesPerPage: metadata.messagesPerPage || 20,
+            totalMessages,
+            messages,
+            // 下の公開モードと同じ（旧 bbs.js 向け）
+            currentUserHash: null,
+            settings: {
+              webhookUrl: metadata.webhookUrl || null,
+              standardSelect: metadata.standardSelect || null,
+              incrementalSelect: metadata.incrementalSelect || null,
+              emoteSelect: metadata.emoteSelect || null,
+            },
           },
         },
-      });
+        200,
+        PER_VIEWER_HEADERS
+      );
     }
 
     const id = getParam("id");
@@ -206,7 +221,7 @@ async function handleBBSAction(c: AppContext) {
     if (format === "image") {
       const imageLimit = Math.min(Number(getParam("limit")) || 3, 10);
       const imageWidth = clampImageWidth(getParam("width"));
-      const messages = await getMessages(db, id, imageLimit);
+      const messages = await getMessages(db, id, null, imageLimit);
       const totalMessages = await getMessageCount(db, id);
       const svg = generateBBSSVG(messages, totalMessages, imageWidth);
       return c.body(svg, 200, {
@@ -215,31 +230,32 @@ async function handleBBSAction(c: AppContext) {
       });
     }
 
-    const messages = await getMessages(db, id, limit);
+    const messages = await getMessages(db, id, await getViewerHash(c), limit);
     const totalMessages = await getMessageCount(db, id);
 
-    // Add user hash for edit permission check
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const currentUserHash = await generateUserHash(ip, userAgent);
-
-    return c.json({
-      success: true,
-      data: {
-        id,
-        title: metadata.title,
-        maxMessages: metadata.maxMessages,
-        messagesPerPage: metadata.messagesPerPage || 20,
-        totalMessages,
-        messages,
-        currentUserHash,
-        settings: {
-          standardSelect: metadata.standardSelect || null,
-          incrementalSelect: metadata.incrementalSelect || null,
-          emoteSelect: metadata.emoteSelect || null,
+    return c.json(
+      {
+        success: true,
+        data: {
+          id,
+          title: metadata.title,
+          maxMessages: metadata.maxMessages,
+          messagesPerPage: metadata.messagesPerPage || 20,
+          totalMessages,
+          messages,
+          // キャッシュに残った旧 bbs.js は message.userHash === currentUserHash で編集・削除を出す。
+          // userHash を返さないので、一致しないよう null を返し続ける（項目ごと消すと全件一致になる）。
+          currentUserHash: null,
+          settings: {
+            standardSelect: metadata.standardSelect || null,
+            incrementalSelect: metadata.incrementalSelect || null,
+            emoteSelect: metadata.emoteSelect || null,
+          },
         },
       },
-    });
+      200,
+      PER_VIEWER_HEADERS
+    );
   }
 
   // LOOKUP (owner URL lookup - lightweight id check, no messages/settings payload)
@@ -385,9 +401,10 @@ async function handleBBSAction(c: AppContext) {
       return c.json({ error: "BBS not found" }, 404);
     }
 
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const userHash = await generateUserHash(ip, userAgent);
+    const userHash = await getViewerHash(c);
+    if (!userHash) {
+      return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+    }
 
     // 投稿間隔制限（10秒）
     const POST_INTERVAL_SECONDS = 10;
@@ -457,7 +474,7 @@ async function handleBBSAction(c: AppContext) {
         .run();
     }
 
-    const messages = await getMessages(db, id);
+    const messages = await getMessages(db, id, userHash);
 
     // WebHook送信（非同期、エラーは無視）
     if (metadata.webhookUrl) {
@@ -468,7 +485,7 @@ async function handleBBSAction(c: AppContext) {
       });
     }
 
-    return c.json({ success: true, data: { id, messages } });
+    return c.json({ success: true, data: { id, messages } }, 200, PER_VIEWER_HEADERS);
   }
 
   // UPDATE
@@ -557,17 +574,22 @@ async function handleBBSAction(c: AppContext) {
         .bind(JSON.stringify(newMetadata), `bbs:${id}`)
         .run();
 
-      const messages = await getMessages(db, id);
-      return c.json({
-        success: true,
-        data: {
-          id,
-          messages,
-          title: newMetadata.title,
-          maxMessages: newMetadata.maxMessages,
-          messagesPerPage: newMetadata.messagesPerPage,
+      // オーナー操作は利用者を識別しない（isOwn は false）
+      const messages = await getMessages(db, id, null);
+      return c.json(
+        {
+          success: true,
+          data: {
+            id,
+            messages,
+            title: newMetadata.title,
+            maxMessages: newMetadata.maxMessages,
+            messagesPerPage: newMetadata.messagesPerPage,
+          },
         },
-      });
+        200,
+        PER_VIEWER_HEADERS
+      );
     }
 
     // Message update mode
@@ -611,12 +633,13 @@ async function handleBBSAction(c: AppContext) {
       return c.json({ error: "Message not found" }, 404);
     }
 
-    // User mode: check ownership
+    // User mode: check ownership（オーナー操作は利用者を識別しない）
+    const viewerHash = isOwner ? null : await getViewerHash(c);
     if (!isOwner) {
-      const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-      const userAgent = c.req.header("User-Agent") || "";
-      const userHash = await generateUserHash(ip, userAgent);
-      if (msg.user_hash !== userHash) {
+      if (!viewerHash) {
+        return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+      }
+      if (msg.user_hash !== viewerHash) {
         return c.json({ error: "You can only edit your own messages" }, 403);
       }
     }
@@ -626,8 +649,12 @@ async function handleBBSAction(c: AppContext) {
       .bind(newMessage.slice(0, BBS.MESSAGE.MAX_LENGTH), messageId)
       .run();
 
-    const messages = await getMessages(db, id);
-    return c.json({ success: true, data: { id, messages, updated: messageId } });
+    const messages = await getMessages(db, id, viewerHash);
+    return c.json(
+      { success: true, data: { id, messages, updated: messageId } },
+      200,
+      PER_VIEWER_HEADERS
+    );
   }
 
   // REMOVE (user mode: id + messageId, owner mode: url + token + messageId)
@@ -677,20 +704,25 @@ async function handleBBSAction(c: AppContext) {
       return c.json({ error: "Message not found" }, 404);
     }
 
-    // User mode: check ownership
+    // User mode: check ownership（オーナー操作は利用者を識別しない）
+    const viewerHash = isOwner ? null : await getViewerHash(c);
     if (!isOwner) {
-      const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-      const userAgent = c.req.header("User-Agent") || "";
-      const userHash = await generateUserHash(ip, userAgent);
-      if (msg.user_hash !== userHash) {
+      if (!viewerHash) {
+        return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+      }
+      if (msg.user_hash !== viewerHash) {
         return c.json({ error: "You can only delete your own messages" }, 403);
       }
     }
 
     await db.prepare("DELETE FROM bbs_messages WHERE id = ?").bind(messageId).run();
 
-    const messages = await getMessages(db, id);
-    return c.json({ success: true, data: { id, messages, removed: messageId } });
+    const messages = await getMessages(db, id, viewerHash);
+    return c.json(
+      { success: true, data: { id, messages, removed: messageId } },
+      200,
+      PER_VIEWER_HEADERS
+    );
   }
 
   // CLEAR
@@ -773,7 +805,7 @@ type BBSMessage = {
   standardValue?: string;
   incrementalValue?: string;
   emoteValue?: string;
-  userHash: string;
+  isOwn: boolean;
   timestamp: string;
 };
 

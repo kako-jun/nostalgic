@@ -88,13 +88,35 @@ export async function hashToken(token: string): Promise<string> {
 }
 
 /**
- * Generate user hash from IP, UserAgent, and date
+ * HMAC-SHA256 of a string, keyed with a server secret (hex)
+ */
+export async function hmacSha256(secret: string, data: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(data));
+  return Array.from(new Uint8Array(signature))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Generate user hash from IP, UserAgent, and date.
+ *
+ * The result is a server-side identifier: never put it in a response or a webhook.
  */
 export async function generateUserHash(
+  secret: string,
   ip: string,
   userAgent: string,
   date?: string
 ): Promise<string> {
   const today = date || new Date().toISOString().split("T")[0];
-  return await sha256Short(`${ip}:${userAgent}:${today}`, 16);
+  const hash = await hmacSha256(secret, JSON.stringify([ip, userAgent, today]));
+  return hash.substring(0, 16);
 }

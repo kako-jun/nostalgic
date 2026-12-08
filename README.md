@@ -210,7 +210,7 @@ Inspired by 1990s web culture, but with modern best practices:
 
 - **Service URLs** (identifier only, not used for tracking)
 - **Secret tokens** (hashed with SHA256)
-- **User identification** (IP + UserAgent hash, for duplicate prevention and authorship)
+- **User identification** (keyed IP + UserAgent hash, for duplicate prevention and authorship; never included in responses)
 - **Service data** (counts, likes, scores, messages - no personal data)
 
 ### What we DON'T collect:

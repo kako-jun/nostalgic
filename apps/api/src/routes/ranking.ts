@@ -19,13 +19,19 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { hashToken, verifyToken, validateOwnerToken } from "../lib/core/auth.ts";
 import { generatePublicId } from "../lib/core/id.ts";
-import { generateUserHash } from "../lib/core/crypto.ts";
+import { hmacSha256 } from "../lib/core/crypto.ts";
+import {
+  getClientIp,
+  getViewerHash,
+  IDENTITY_UNAVAILABLE_ERROR,
+  type ViewerBindings,
+} from "../lib/core/viewer.ts";
 import { RANKING } from "../lib/core/constants.ts";
 import { sendWebHook, WebHookMessages } from "../lib/core/webhook.ts";
 import { runCreateBatch, AlreadyExistsError } from "../lib/core/storage.ts";
 import { batchLookupServices, lookupService, MAX_LOOKUP_BATCH_SIZE } from "../lib/core/lookup.ts";
 
-type Bindings = { DB: D1Database };
+type Bindings = ViewerBindings & { DB: D1Database };
 
 type RankingRecord = {
   id: string;
@@ -43,8 +49,9 @@ const app = new Hono<{ Bindings: Bindings }>();
 
 // === Helper Functions ===
 
-// 匿名プレイヤー名を生成（IP + User-Agent + Accept-Languageからハッシュ）
+// 匿名プレイヤー名を生成（IP + User-Agent + Accept-Language と秘密鍵から）
 async function generatePlayerName(
+  secret: string,
   ip: string,
   userAgent: string,
   acceptLanguage: string
@@ -63,17 +70,16 @@ async function generatePlayerName(
   ];
   const animals = ["Fox", "Eagle", "Tiger", "Wolf", "Lion", "Hawk", "Bear", "Cat", "Dog", "Owl"];
 
-  const userString = `${ip}-${userAgent}-${acceptLanguage}`;
-  let hash = 0;
-  for (let i = 0; i < userString.length; i++) {
-    const char = userString.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash;
-  }
+  // 名前はランキングに公開されるので、識別値と同じく鍵付きで導く。
+  // 同じ利用者が同じ名前になるように日付は混ぜない。
+  const hash = await hmacSha256(
+    secret,
+    JSON.stringify(["player-name", ip, userAgent, acceptLanguage])
+  );
 
-  const adjIndex = Math.abs(hash) % adjectives.length;
-  const animalIndex = Math.abs(hash >> 8) % animals.length;
-  const number = (Math.abs(hash >> 16) % 999) + 1;
+  const adjIndex = parseInt(hash.slice(0, 8), 16) % adjectives.length;
+  const animalIndex = parseInt(hash.slice(8, 16), 16) % animals.length;
+  const number = (parseInt(hash.slice(16, 24), 16) % 999) + 1;
 
   return `${adjectives[adjIndex]}${animals[animalIndex]}${String(number).padStart(3, "0")}`;
 }
@@ -347,15 +353,19 @@ async function handleRankingAction(c: AppContext) {
 
     // 投票間隔制限（5秒）- 同じユーザーからの連続投票を防止
     const VOTE_INTERVAL_SECONDS = 5;
-    const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "0.0.0.0";
-    const userAgent = c.req.header("User-Agent") || "";
-    const acceptLanguage = c.req.header("Accept-Language") || "";
+    const userHash = await getViewerHash(c);
+    if (!userHash) {
+      return c.json({ error: IDENTITY_UNAVAILABLE_ERROR }, 503);
+    }
 
     // 名前が未指定の場合は自動生成
     if (!name) {
-      name = await generatePlayerName(ip, userAgent, acceptLanguage);
+      const userAgent = c.req.header("User-Agent") || "";
+      const acceptLanguage = c.req.header("Accept-Language") || "";
+      // 識別値が作れている = 鍵は設定済み
+      const secret = c.env.USER_HASH_SECRET!;
+      name = await generatePlayerName(secret, getClientIp(c), userAgent, acceptLanguage);
     }
-    const userHash = await generateUserHash(ip, userAgent);
 
     // 同じユーザーかどうかをチェックするため、daily_actionsテーブルを使用
     const lastUserVote = await db

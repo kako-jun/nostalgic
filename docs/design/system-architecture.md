@@ -1,6 +1,6 @@
 # Nostalgic System Architecture
 
-最終更新: 2026-06-01
+最終更新: 2026-12-08
 
 この文書は Nostalgic の実装構造の正本である。利用者向け API 仕様は
 `docs/user-guide/`、見た目の設計は `DESIGN.md` と
@@ -40,6 +40,83 @@ D1、管理・デモ UI は React、第三者サイトへの設置面は Web Com
 | Yokoso   | `services(id='yokoso:{id}')`  | `services.metadata`                                               | none                                                 |
 
 `url_mappings` は owner-mode lookup 用であり、公開埋め込みは public ID を使う。
+
+## 利用者の識別
+
+Cookie もアカウントも使わず、IP + User-Agent + 日付（UTC）から識別値を作る。
+重複防止（訪問・いいね）、連投制限（ランキング・BBS）、BBS の投稿者確認に使う。
+実装は `lib/core/viewer.ts` と `lib/core/crypto.ts` の `generateUserHash`。
+
+- 識別値は Workers secret `USER_HASH_SECRET` を鍵にした HMAC-SHA256（先頭16桁）で生成する
+- 識別値はサーバー内（D1 の `user_hash`）だけで扱い、API 応答・画像・webhook に含めない。
+  BBS はメッセージごとに「閲覧者自身の投稿か」を `isOwn` で返す
+- BBS の `get` が返す `currentUserHash` は常に `null`。ブラウザや CDN に残る古い `bbs.js` が
+  他人の投稿に編集・削除を出さないための項目なので、削除しない
+- ランキングの自動プレイヤー名も同じ鍵から導く（日付は混ぜないので、同じ利用者は同じ名前になる）
+- オーナーの `update` / `remove` は利用者を識別しない（応答の `isOwn` は `false`）
+- 利用者ごとに内容が変わる応答（`liked` / `isOwn` / `duplicate`）には
+  `Cache-Control: private, no-store` を付ける（`PER_VIEWER_HEADERS`）
+
+### 鍵がないとき
+
+鍵なしの生成には切り替えない。ログに `USER_HASH_SECRET is not configured` を出し、次のように振る舞う。
+
+| 操作                                                                               | 振る舞い                                     |
+| ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| 読み取り（`get` / `batchGet`、画像）                                               | 動く。`liked` と `isOwn` は `false`          |
+| `visit` の `increment`、`like` の `toggle`、`ranking` の `submit`、`bbs` の `post` | `503`（カウンター画像の `increment` も含む） |
+| `bbs` の投稿者本人による `update` / `remove`                                       | `503`                                        |
+| オーナー操作（`url` + `token`）                                                    | 動く                                         |
+
+### 鍵の設定
+
+ローカル開発では `apps/api/.dev.vars`（git 管理外）に書く。値は任意のランダム文字列でよい。
+
+```bash
+cd apps/api
+echo "USER_HASH_SECRET=$(openssl rand -hex 32)" > .dev.vars
+```
+
+本番は Worker の secret に登録する。**この鍵を使うコードをデプロイする前に**登録すること。
+
+```bash
+cd apps/api
+openssl rand -hex 32 | pnpm exec wrangler secret put USER_HASH_SECRET
+pnpm exec wrangler secret list   # USER_HASH_SECRET があることを確認
+```
+
+鍵を替えると識別値がすべて変わる。その日のうちは、同じ利用者が訪問・いいねをもう一度数えられ、
+当日の自分の投稿を本人として編集・削除できなくなる（オーナー操作は可能）。
+自動プレイヤー名も変わる。
+
+### 初回の本番反映
+
+鍵付きの生成を最初に本番へ反映するときも識別値がすべて変わるので、鍵を替えたときと同じ影響が出る。
+
+- 反映日の訪問・いいねは、同じ利用者がもう一度数えられる
+- 反映日の反映前の投稿は、本人として編集・削除できない（オーナー操作は可能）
+- ランキングの自動プレイヤー名が変わる
+
+手順:
+
+1. `USER_HASH_SECRET` を登録して `secret list` で確認する（上記）
+2. PR をマージする。マージで web（`bbs.js` を含む）は自動で本番へ反映される
+3. 直後に API をデプロイする（`cd apps/api && pnpm run deploy`）。API が古い間は
+   新しい `bbs.js` に `isOwn` が届かず、編集・削除の操作が出ない
+4. 反映時刻（UTC）を控える
+
+過去分の整理は、反映日（UTC）の翌日以降に、反映前の行だけを対象にして行う。
+`<反映時刻>` は `YYYY-MM-DD HH:MM:SS`（UTC）、`<反映日>` は `YYYY-MM-DD`（UTC）に置き換える。
+
+```bash
+cd apps/api
+pnpm exec wrangler d1 execute nostalgic-db --remote \
+  --command "UPDATE bbs_messages SET user_hash = NULL WHERE created_at < '<反映時刻>'"
+pnpm exec wrangler d1 execute nostalgic-db --remote \
+  --command "DELETE FROM daily_actions WHERE date <= '<反映日>'"
+```
+
+`user_hash` が `NULL` の投稿は誰の `isOwn` も `false` になり、オーナーだけが編集・削除できる。
 
 ## 読み取りと書き込みの境界
 
