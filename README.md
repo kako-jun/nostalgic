@@ -161,7 +161,7 @@ GET /{service}?action=get&id={public-id}
 GET /{service}?action={owner-action}&url={your-site}&token={your-token}
 ```
 
-POST with a JSON body is also supported (body values take precedence over query parameters; `action` is always read from the query string). The batch actions (`batchGet`, `batchCreate`, `batchLookup`) are POST-only because they carry array payloads.
+POST with a JSON body is also supported (body values take precedence over query parameters; `action` is always read from the query string). The batch actions (`batchGet`, `batchCreate`, `batchLookup`, `batchSumByPrefix`) are POST-only because they carry array payloads.
 
 ### 🌐 Nostalgic Yet Modern
 

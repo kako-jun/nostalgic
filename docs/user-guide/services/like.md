@@ -6,7 +6,7 @@ Toggle-based like/unlike button service with user state tracking. Users can like
 
 ## Actions
 
-All actions accept GET with query parameters — you can run any of them straight from the browser address bar, like the old web. POST with a JSON body is also supported (body values take precedence over query parameters). The only exceptions are `batchGet`, `batchCreate`, and `batchLookup`, which require POST because they take array payloads.
+All actions accept GET with query parameters — you can run any of them straight from the browser address bar, like the old web. POST with a JSON body is also supported (body values take precedence over query parameters). The only exceptions are `batchGet`, `batchCreate`, `batchLookup`, and `batchSumByPrefix`, which require POST because they take array payloads.
 
 ### create
 
@@ -254,9 +254,61 @@ GET /like?action=delete&url={URL}&token={TOKEN}
 }
 ```
 
+### sumByPrefix
+
+Sum like totals by ID prefix.
+
+```
+GET /like?action=sumByPrefix&prefix={PREFIX}
+```
+
+**Parameters:**
+
+- `prefix` (required): ID prefix to match (alphanumeric, hyphens, underscores only)
+
+**Response:**
+
+```json
+{ "success": true, "total": 1234 }
+```
+
+### batchSumByPrefix
+
+> **⚠️ POST Method Required** - This action requires POST because it takes an array payload.
+
+Get like totals summed for multiple ID prefixes in a single request. Each value is the same as `sumByPrefix` for that prefix.
+
+```
+POST /like?action=batchSumByPrefix
+Content-Type: application/json
+
+{
+  "prefixes": ["site-a", "site-b"]
+}
+```
+
+**Request Body:**
+
+- `prefixes` (required): Array of ID prefixes (1 to 1000; alphanumeric, hyphens, underscores only; up to 128 characters each)
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": { "site-a": 1234, "site-b": 0 }
+}
+```
+
+**Notes:**
+
+- Prefixes that match nothing return `0`
+- Prefixes must not overlap: a list where one prefix starts with another (`site` and `site-a`) returns `400` `{"error":"prefixes must not overlap"}`. Exact duplicates are allowed
+- Callable from any origin, like `batchGet`
+
 ### batchGet
 
-> **⚠️ POST Method Required** - This is the only action that requires POST, because it takes an array payload.
+> **⚠️ POST Method Required** - This action requires POST because it takes an array payload.
 
 Get like counts for multiple IDs in a single request. Useful for displaying like counts on list pages without making individual API calls for each item.
 

@@ -8,7 +8,7 @@
  *
  * - GET で書き込み系アクションが各 action 分岐に到達する
  * - POST（JSON body）も従来どおり同じ分岐に到達する
- * - batch 系（batchGet / batchCreate / batchLookup）は POST 専用のまま
+ * - batch 系（batchGet / batchCreate / batchLookup / batchSumByPrefix）は POST 専用のまま
  */
 
 import { test } from "node:test";

@@ -15,6 +15,7 @@
  * POST     /?action=batchCreate  - Batch create (body: token, items)
  * POST     /?action=batchGet     - Batch get (body: ids)
  * POST     /?action=batchLookup  - Owner URL lookup (body: urls, token) - ordered lightweight id checks
+ * POST     /?action=batchSumByPrefix - Sums for multiple prefixes (body: prefixes)
  */
 
 import { Hono } from "hono";
@@ -34,6 +35,13 @@ import { chunkArray, BATCH_GET_CHUNK_SIZE } from "../lib/core/batch.ts";
 import { sendWebHook, WebHookMessages } from "../lib/core/webhook.ts";
 import { runCreateBatch, AlreadyExistsError } from "../lib/core/storage.ts";
 import { batchLookupServices, lookupService, MAX_LOOKUP_BATCH_SIZE } from "../lib/core/lookup.ts";
+import {
+  sumByPrefixes,
+  PREFIX_PATTERN,
+  MAX_SUM_PREFIX_BATCH_SIZE,
+  MAX_SUM_PREFIX_LENGTH,
+  hasNestedPrefix,
+} from "../lib/core/sum.ts";
 
 type Bindings = ViewerBindings & { DB: D1Database };
 
@@ -138,7 +146,7 @@ async function verifyOwnerToken(
 // 「URL を組み立てるだけで全操作できる」昔の Web の再現がプロダクト思想のため、
 // 書き込み系アクションも GET（query パラメータ）で動く。POST では JSON body の
 // パラメータが query より優先される（管理 Web UI が使用）。
-// batch 系（batchGet / batchCreate / batchLookup）だけは配列を JSON body で受ける設計のため POST 専用。
+// batch 系（batchGet / batchCreate / batchLookup / batchSumByPrefix）だけは配列を JSON body で受ける設計のため POST 専用。
 
 type AppContext = Context<{ Bindings: Bindings }>;
 
@@ -375,24 +383,47 @@ async function handleVisitAction(c: AppContext) {
     if (!prefix) {
       return c.json({ error: "prefix is required" }, 400);
     }
-    if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) {
+    if (!PREFIX_PATTERN.test(prefix)) {
       return c.json({ error: "Invalid prefix format" }, 400);
     }
 
-    // LIKE + ESCAPE はD1で "pattern too complex" エラーになるため範囲検索を使用
-    const servicePrefix = `counter:${prefix}`;
-    const upperBound =
-      servicePrefix.slice(0, -1) +
-      String.fromCharCode(servicePrefix.charCodeAt(servicePrefix.length - 1) + 1);
+    const totals = await sumByPrefixes(db, "counter", [prefix]);
+    return c.json({ success: true, total: totals[prefix] ?? 0 });
+  }
 
-    const row = await db
-      .prepare(
-        "SELECT COALESCE(SUM(total), 0) as total FROM counters WHERE service_id >= ? AND service_id < ? AND service_id LIKE '%:total'"
-      )
-      .bind(`${servicePrefix}`, upperBound)
-      .first<{ total: number }>();
+  // BATCH SUM BY PREFIX (POST only)
+  if (action === "batchSumByPrefix") {
+    if (c.req.method !== "POST") {
+      return c.json({ error: "batchSumByPrefix requires POST with a JSON body" }, 400);
+    }
 
-    return c.json({ success: true, total: row?.total ?? 0 });
+    // 本文が JSON の null でも 400 にする
+    const prefixes = body?.prefixes;
+
+    if (!Array.isArray(prefixes) || prefixes.length === 0) {
+      return c.json({ error: "prefixes array is required and must not be empty" }, 400);
+    }
+    if (prefixes.length > MAX_SUM_PREFIX_BATCH_SIZE) {
+      return c.json({ error: `Maximum ${MAX_SUM_PREFIX_BATCH_SIZE} prefixes per request` }, 400);
+    }
+    for (const prefix of prefixes) {
+      if (
+        typeof prefix !== "string" ||
+        !PREFIX_PATTERN.test(prefix) ||
+        prefix.length > MAX_SUM_PREFIX_LENGTH
+      ) {
+        // オブジェクトは文字列化で例外になり得るので、型名だけを返す
+        const shown =
+          typeof prefix === "string" || typeof prefix === "number" ? prefix : typeof prefix;
+        return c.json({ error: `Invalid prefix format: ${shown}` }, 400);
+      }
+    }
+    if (hasNestedPrefix(prefixes as string[])) {
+      return c.json({ error: "prefixes must not overlap" }, 400);
+    }
+
+    const data = await sumByPrefixes(db, "counter", prefixes as string[]);
+    return c.json({ success: true, data });
   }
 
   // CREATE
@@ -782,7 +813,7 @@ async function handleVisitAction(c: AppContext) {
   return c.json(
     {
       error:
-        "Invalid action. Use: get, lookup, increment, sumByPrefix, create, update, set, delete (GET or POST), batchGet, batchCreate, batchLookup (POST only)",
+        "Invalid action. Use: get, lookup, increment, sumByPrefix, create, update, set, delete (GET or POST), batchGet, batchCreate, batchLookup, batchSumByPrefix (POST only)",
     },
     400
   );
