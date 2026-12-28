@@ -133,6 +133,8 @@ export default function CounterPage() {
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
 
     await callApi(apiUrl, setUpdateSettingsResponse);
+    // 残った値で次の更新がカウントを巻き戻さないようにする
+    setUpdateValue("");
   };
 
   const handleOwnerGet = async (e: React.FormEvent) => {

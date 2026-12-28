@@ -24,6 +24,7 @@ export default function YokosoPage() {
   const [format, setFormat] = useState("json");
   const [message, setMessage] = useState("");
   const [mode, setMode] = useState("badge");
+  const [updateMode, setUpdateMode] = useState("");
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState("");
 
@@ -50,6 +51,7 @@ export default function YokosoPage() {
     format: { value: format, onChange: setFormat },
     message: { value: message, onChange: setMessage },
     mode: { value: mode, onChange: setMode },
+    updateMode: { value: updateMode, onChange: setUpdateMode },
     name: { value: name, onChange: setName },
     avatar: { value: avatar, onChange: setAvatar },
   };
@@ -94,7 +96,7 @@ export default function YokosoPage() {
 
     let apiUrl = `${API_BASE}/yokoso?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
     if (message) apiUrl += `&message=${encodeURIComponent(message)}`;
-    if (mode) apiUrl += `&mode=${mode}`;
+    if (updateMode) apiUrl += `&mode=${updateMode}`;
     if (name) apiUrl += `&name=${encodeURIComponent(name)}`;
     if (avatar) apiUrl += `&avatar=${encodeURIComponent(avatar)}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;

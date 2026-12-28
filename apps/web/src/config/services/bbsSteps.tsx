@@ -85,7 +85,7 @@ const postStep: StepConfig = {
   id: "post",
   title: "◆ メッセージ投稿 ◆",
   description:
-    "メッセージは420文字まで、投稿者名は20文字まで（超えた分は切り捨て）。同じ人の連続投稿は10秒あけてください。",
+    "メッセージは420文字まで（超えるとエラー）。投稿者名は20文字まで（超えた分は切り捨て）。同じ人の連続投稿は10秒あけてください。",
   fields: [
     { ...COMMON_FIELDS.publicId, required: true },
     {

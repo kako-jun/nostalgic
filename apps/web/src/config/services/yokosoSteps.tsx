@@ -38,6 +38,13 @@ const avatarField = {
   placeholder: "https://example.com/avatar.png（未指定で招き猫）",
 };
 
+// 更新では、選ばない限りモードを送らない（作成用の mode とは別の値）
+const updateModeField = {
+  ...modeField,
+  name: "updateMode",
+  options: [{ value: "", label: "変更しない" }, ...modeField.options],
+};
+
 // Create step (STEP 1)
 const createStep: StepConfig = {
   id: "create",
@@ -130,7 +137,7 @@ const updateMessageStep: StepConfig = {
     COMMON_FIELDS.url,
     COMMON_FIELDS.token,
     { ...messageField, required: false },
-    modeField,
+    updateModeField,
     nameField,
     avatarField,
     COMMON_FIELDS.webhookUrl,
@@ -143,7 +150,7 @@ const updateMessageStep: StepConfig = {
     const token = values.token || "オーナートークン";
     let apiUrl = `${API_BASE}${ENDPOINT}?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
     if (values.message) apiUrl += `&message=${encodeURIComponent(values.message)}`;
-    if (values.mode) apiUrl += `&mode=${values.mode}`;
+    if (values.updateMode) apiUrl += `&mode=${values.updateMode}`;
     if (values.name) apiUrl += `&name=${encodeURIComponent(values.name)}`;
     if (values.avatar) apiUrl += `&avatar=${encodeURIComponent(values.avatar)}`;
     if (values.webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(values.webhookUrl)}`;
@@ -160,9 +167,9 @@ const updateMessageStep: StepConfig = {
           &message=<GreenParam>{values.message}</GreenParam>
         </>
       )}
-      {values.mode && (
+      {values.updateMode && (
         <>
-          &mode=<GreenParam>{values.mode}</GreenParam>
+          &mode=<GreenParam>{values.updateMode}</GreenParam>
         </>
       )}
       {values.name && (

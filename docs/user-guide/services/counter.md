@@ -423,7 +423,7 @@ Content-Type: application/json
 
 - `token` (required): Owner token (8-16 characters)
 - `items` (required): Array of `{id, url}` objects (max 100). `id`: alphanumeric, hyphens, underscores, up to 128 characters. `url`: must start with `https://`
-- Browsers can call this only from `llll-ll.com` sites and localhost (server-side callers are not restricted)
+- Browsers on sites other than `llll-ll.com` and localhost cannot read the response (this does not prevent the write itself)
 
 **Response:**
 

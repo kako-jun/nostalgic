@@ -49,6 +49,27 @@ describe.each(SERVICES)("%s の action がサイトに載っている", (route, 
     expect(apiActions.filter((a) => !listed.has(a))).toEqual([]);
   });
 
+  const handlers = pageSource.match(/const handlers = \{([^}]*)\}/)![1].match(/\w+/g)!;
+  // ハンドラ1つ分のソース（次の宣言まで）
+  const handlerSource = (key: string) =>
+    pageSource.split(`const ${key} = async`)[1].split("\n  };")[0];
+
+  test.each(steps.map((s) => [s.id, s] as const))(
+    "step '%s' のフォームは表示 URL と同じ action・引数を送る",
+    (_id, step) => {
+      expect(handlers).toContain(step.handlerKey);
+      // 全項目を埋めて、表示 URL に出る引数を洗い出す
+      const filled = Object.fromEntries(step.fields.map((f) => [f.name, "x"]));
+      const query = new URL(step.buildApiUrl(filled)).searchParams;
+      const source = handlerSource(step.handlerKey);
+      expect(source).toContain(`?action=${query.get("action")}`);
+      const missing = [...query.keys()].filter(
+        (key) => key !== "action" && !source.includes(`&${key}=`)
+      );
+      expect(missing).toEqual([]);
+    }
+  );
+
   test("オーナーモードの get（url + token）", () => {
     expect(steps.map((s) => s.id)).toContain("ownerGet");
   });

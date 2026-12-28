@@ -1,8 +1,7 @@
 import type { BatchConfig } from "../../components/sections/BatchSection";
 
 // ブラウザから呼べる origin の制限（apps/api/src/index.ts の CORS 設定）
-const ORIGIN_NOTE =
-  "ブラウザから呼べるのは llll-ll.com のサイトと localhost だけです（サーバーやビルドスクリプトからは呼べます）。";
+const ORIGIN_NOTE = "他サイトのブラウザからは応答を読めません（書き込み自体は防ぎません）。";
 
 const splitList = (text = "") =>
   text

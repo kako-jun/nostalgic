@@ -32,7 +32,7 @@ Just like the original 1990s web tools, every URL stays simple enough to paste i
 
 > **Note**: All services (Counter, Like, BBS, Ranking, Yokoso) provide lightweight `lookup` / `batchLookup` for owner URL → public ID resolution: `get` reads service content/settings, while `lookup` only checks URL ownership and returns the generated public ID. Counter and Like additionally offer `batchGet` for reading many public IDs at once, `batchCreate` for creating up to 100 services with IDs you choose, and `sumByPrefix` / `batchSumByPrefix` for totals by ID prefix (up to 1000 prefixes per batch).
 
-**Browser origins**: GET requests, `batchGet`, and `batchSumByPrefix` can be called from any site. Other POST requests (including `batchLookup` and `batchCreate`) are allowed from browsers only on `llll-ll.com` sites and localhost; server-side callers are not restricted.
+**Browser origins**: GET requests, `batchGet`, and `batchSumByPrefix` can be called from any site. For other POST requests (including `batchLookup` and `batchCreate`), browsers on sites other than `llll-ll.com` and localhost cannot read the response (this does not prevent the write itself).
 
 **Rate limit**: about 60 requests per minute per IP (HTTP 429).
 
