@@ -122,7 +122,7 @@ pnpm exec wrangler d1 execute nostalgic-db --remote \
 
 Nostalgic は「表示」と「イベント」を分ける。
 
-- `get`, `batchGet`, `sumByPrefix`: 表示用の読み取り
+- `get`, `batchGet`, `sumByPrefix`, `batchSumByPrefix`: 表示用の読み取り
 - `create`, `update`, `delete`, `batchCreate`: 管理操作
 - `increment`, `toggle`, `submit`, `post`, `remove`, `clear`: ユーザーイベントまたは状態変更
 
@@ -148,8 +148,8 @@ Web Components の runtime state と混ぜない。
 
 - 全アクションは GET の query パラメータで実行できる（token も query 可）。「GET しかなかった時代の Web の再現」という思想による
 - POST + JSON body も併用できる。query と body の両方がある場合は body の値が優先される
-- batch 系（`batchGet` / `batchCreate` / `batchLookup`）だけは配列 payload を受けるため POST 専用
-- `GET` / `HEAD` / `OPTIONS` / `batchGet`: 第三者埋め込みのため `origin: "*"`
+- batch 系（`batchGet` / `batchCreate` / `batchLookup` / `batchSumByPrefix`）だけは配列 payload を受けるため POST 専用
+- `GET` / `HEAD` / `OPTIONS` / `batchGet` / `batchSumByPrefix`: 第三者埋め込みのため `origin: "*"`
 - それ以外の POST: 許可 origin（`*.llll-ll.com` + localhost）に絞る
 
 React 側の `apps/web/src/utils/apiHelpers.ts` と `apps/web/src/hooks/useFetchApi.ts`

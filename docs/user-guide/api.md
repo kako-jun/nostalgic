@@ -13,7 +13,7 @@ GET /{service}?action=get&id={public-id}
 GET /{service}?action={owner-action}&url={URL}&token={TOKEN}&...
 ```
 
-POST with a JSON body is also supported (body values take precedence over query parameters). POST bodies must be JSON; HTML form bodies (`application/x-www-form-urlencoded`) are not parsed — use GET forms instead. The batch actions (`batchGet`, `batchCreate`, `batchLookup`) are POST-only because they carry array payloads:
+POST with a JSON body is also supported (body values take precedence over query parameters). POST bodies must be JSON; HTML form bodies (`application/x-www-form-urlencoded`) are not parsed — use GET forms instead. The batch actions (`batchGet`, `batchCreate`, `batchLookup`, `batchSumByPrefix`) are POST-only because they carry array payloads:
 
 ```
 POST /{service}?action=batchLookup
@@ -30,7 +30,7 @@ Just like the original 1990s web tools, every URL stays simple enough to paste i
 4. **Easy sharing**: Actions remain shareable URLs
 5. **BBS culture**: Even message posting uses GET parameters, just like the old days
 
-> **Note**: All services (Counter, Like, BBS, Ranking, Yokoso) provide lightweight `lookup` / `batchLookup` for owner URL → public ID resolution: `get` reads service content/settings, while `lookup` only checks URL ownership and returns the generated public ID. Counter and Like additionally offer `batchGet` for reading many public IDs at once.
+> **Note**: All services (Counter, Like, BBS, Ranking, Yokoso) provide lightweight `lookup` / `batchLookup` for owner URL → public ID resolution: `get` reads service content/settings, while `lookup` only checks URL ownership and returns the generated public ID. Counter and Like additionally offer `batchGet` for reading many public IDs at once, and `batchSumByPrefix` for totals of up to 1000 ID prefixes.
 
 `batchLookup` accepts up to 1000 URLs per request. Internally, Nostalgic may split SQL statements into smaller chunks to stay under D1/SQLite bind-variable limits; this is not a client-visible 100 item API limit, and it is separate from response-size concerns.
 

@@ -6,7 +6,7 @@ Traditional visitor counter that tracks visits across multiple time periods with
 
 ## Actions
 
-All actions accept GET with query parameters — you can run any of them straight from the browser address bar, like the old web. POST with a JSON body is also supported (body values take precedence over query parameters). The only exceptions are `batchGet`, `batchCreate`, and `batchLookup`, which require POST because they take array payloads. The base URL is `https://api.nostalgic.llll-ll.com`, so the paths below resolve to e.g. `https://api.nostalgic.llll-ll.com/visit?action=create&...`.
+All actions accept GET with query parameters — you can run any of them straight from the browser address bar, like the old web. POST with a JSON body is also supported (body values take precedence over query parameters). The only exceptions are `batchGet`, `batchCreate`, `batchLookup`, and `batchSumByPrefix`, which require POST because they take array payloads. The base URL is `https://api.nostalgic.llll-ll.com`, so the paths below resolve to e.g. `https://api.nostalgic.llll-ll.com/visit?action=create&...`.
 
 ### create
 
@@ -313,6 +313,40 @@ const response = await fetch(
 const { total } = await response.json();
 console.log("Total views:", total);
 ```
+
+### batchSumByPrefix
+
+> **⚠️ POST Method Required** - This action requires POST because it takes an array payload.
+
+Get counter totals summed for multiple ID prefixes in a single request. Each value is the same as `sumByPrefix` for that prefix.
+
+```
+POST /visit?action=batchSumByPrefix
+Content-Type: application/json
+
+{
+  "prefixes": ["site-a", "site-b"]
+}
+```
+
+**Request Body:**
+
+- `prefixes` (required): Array of ID prefixes (1 to 1000; alphanumeric, hyphens, underscores only)
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": { "site-a": 1234, "site-b": 0 }
+}
+```
+
+**Notes:**
+
+- Prefixes that match nothing return `0`
+- Overlapping prefixes are summed independently (`site` also includes `site-a`)
+- Callable from any origin, like `batchGet`
 
 ### batchGet
 

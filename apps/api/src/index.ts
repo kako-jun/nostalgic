@@ -17,11 +17,17 @@ const app = new Hono<{ Bindings: Bindings }>();
 // CORS設定
 // GET requests: allow any origin (web components are embedded on third-party sites)
 // 製品思想として書き込み系アクションも GET で受けるため、mutation も origin "*" で動く。
-// POST (JSON body, 管理 Web UI 用): restrict to *.llll-ll.com + localhost（batchGet を除く）
+// POST (JSON body, 管理 Web UI 用): restrict to *.llll-ll.com + localhost（batchGet / batchSumByPrefix を除く）
 app.use("*", async (c, next) => {
   const method = c.req.method;
   const action = c.req.query("action");
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS" || action === "batchGet") {
+  if (
+    method === "GET" ||
+    method === "HEAD" ||
+    method === "OPTIONS" ||
+    action === "batchGet" ||
+    action === "batchSumByPrefix"
+  ) {
     return cors({ origin: "*" })(c, next);
   }
   // All *.llll-ll.com subdomains + localhost for development
