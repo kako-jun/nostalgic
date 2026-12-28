@@ -66,9 +66,9 @@ async function batchSum(route: string, body: unknown, db?: D1Database) {
 const TOTALS = { "site-a1": 1, "site-a2": 2, "site-b1": 4, site: 8, "other-1": 16 };
 
 for (const { route, type, table } of SERVICES) {
-  test(`${route}: prefix ごとの合計が単発 sumByPrefix と一致する（重なり・該当なし・重複）`, async () => {
+  test(`${route}: prefix ごとの合計が単発 sumByPrefix と一致する（該当なし・重複）`, async () => {
     const { db } = makeDb(table, type, TOTALS);
-    const prefixes = ["site", "site-a", "site-b", "nothing", "site-a", "__proto__"];
+    const prefixes = ["site-a", "site-b", "other", "nothing", "site-a", "__proto__"];
     const { res, json } = await batchSum(route, { prefixes }, db);
 
     assert.equal(res.status, 200);
@@ -76,9 +76,9 @@ for (const { route, type, table } of SERVICES) {
     assert.deepEqual(
       json.data,
       Object.fromEntries([
-        ["site", 15],
         ["site-a", 3],
         ["site-b", 4],
+        ["other", 16],
         ["nothing", 0],
         ["__proto__", 0],
       ])
@@ -117,11 +117,29 @@ for (const { route, type, table } of SERVICES) {
       [{ prefixes: ["ok", "bad%"] }, "Invalid prefix format: bad%"],
       [{ prefixes: [""] }, "Invalid prefix format: "],
       [{ prefixes: [123] }, "Invalid prefix format: 123"],
+      [{ prefixes: [{ toString: 1 }] }, "Invalid prefix format: object"],
+      [{ prefixes: [null] }, "Invalid prefix format: object"],
+      [{ prefixes: ["a".repeat(129)] }, `Invalid prefix format: ${"a".repeat(129)}`],
+      [{ prefixes: ["site", "site-a"] }, "prefixes must not overlap"],
+      [{ prefixes: ["site-a", "other", "site", "site-a"] }, "prefixes must not overlap"],
+      [null, "prefixes array is required and must not be empty"],
     ];
     for (const [body, error] of cases) {
       const { res, json } = await batchSum(route, body);
       assert.equal(res.status, 400);
       assert.equal(json.error, error);
+    }
+  });
+
+  test(`${route}: 128 文字の prefix は通り、単発 sumByPrefix は長さと重なりの制限を受けない`, async () => {
+    const { db } = makeDb(table, type, TOTALS);
+    const long = "a".repeat(128);
+    const { json } = await batchSum(route, { prefixes: [long] }, db);
+    assert.deepEqual(json.data, { [long]: 0 });
+
+    for (const prefix of ["a".repeat(129), "site"]) {
+      const res = await request(`/${route}?action=sumByPrefix&prefix=${prefix}`, {}, { DB: db });
+      assert.equal(res.status, 200);
     }
   });
 

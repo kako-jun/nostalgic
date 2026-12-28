@@ -148,7 +148,7 @@ https://api.nostalgic.llll-ll.com/yokoso?action=create&url=https://yoursite.com&
 /{service}?action={action}&url={your-site}&token={your-token}&...params
 ```
 
-例外として、配列を受ける一括アクション（`batchGet`、`batchCreate`、`batchLookup`、`batchSumByPrefix`）は JSON ボディの POST 専用です。`batchSumByPrefix`（Counter / Like）は `{"prefixes": [...]}`（最大1000件）を受け、prefix ごとの合計を `{"success": true, "data": {"<prefix>": 合計}}` で返します。
+例外として、配列を受ける一括アクション（`batchGet`、`batchCreate`、`batchLookup`、`batchSumByPrefix`）は JSON ボディの POST 専用です。`batchSumByPrefix`（Counter / Like）は `{"prefixes": [...]}`（最大1000件、各128文字まで。互いに前方一致する prefix は同時に指定不可）を受け、prefix ごとの合計を `{"success": true, "data": {"<prefix>": 合計}}` で返します。
 
 ### 🌐 なぜGETのみ？ 1990年代Web文化への回帰
 

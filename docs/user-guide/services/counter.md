@@ -331,7 +331,7 @@ Content-Type: application/json
 
 **Request Body:**
 
-- `prefixes` (required): Array of ID prefixes (1 to 1000; alphanumeric, hyphens, underscores only)
+- `prefixes` (required): Array of ID prefixes (1 to 1000; alphanumeric, hyphens, underscores only; up to 128 characters each)
 
 **Response:**
 
@@ -345,7 +345,7 @@ Content-Type: application/json
 **Notes:**
 
 - Prefixes that match nothing return `0`
-- Overlapping prefixes are summed independently (`site` also includes `site-a`)
+- Prefixes must not overlap: a list where one prefix starts with another (`site` and `site-a`) returns `400` `{"error":"prefixes must not overlap"}`. Exact duplicates are allowed
 - Callable from any origin, like `batchGet`
 
 ### batchGet
