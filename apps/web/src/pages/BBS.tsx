@@ -3,6 +3,8 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import NostalgicLayout from "../components/NostalgicLayout";
 import BBSFeaturesTab from "../components/bbs/BBSFeaturesTab";
 import StepRenderer from "../components/StepRenderer";
+import BatchSection from "../components/sections/BatchSection";
+import { batchLookupConfig } from "../config/services/batchConfigs";
 import { PageFooter } from "../components/common";
 import { highlightPublicId } from "../components/ApiUrlDisplay";
 import { callApi } from "../utils/apiHelpers";
@@ -82,6 +84,7 @@ export default function BBSPage() {
   const [removeAuthorResponse, setRemoveAuthorResponse] = useState("");
   const [clearResponse, setClearResponse] = useState("");
   const [deleteResponse, setDeleteResponse] = useState("");
+  const [ownerGetResponse, setOwnerGetResponse] = useState("");
   const [updateSettingsResponse, setUpdateSettingsResponse] = useState("");
 
   // Language demo state
@@ -245,7 +248,16 @@ export default function BBSPage() {
     await callApi(apiUrl, setRemoveAuthorResponse);
   };
 
+  const handleOwnerGet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url || !token) return;
+
+    const apiUrl = `${API_BASE}/bbs?action=get&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    await callApi(apiUrl, setOwnerGetResponse);
+  };
+
   const handlers = {
+    handleOwnerGet,
     handleCreate,
     handleLookup,
     handlePost,
@@ -260,6 +272,7 @@ export default function BBSPage() {
   };
 
   const responses = {
+    ownerGetResponse,
     createResponse,
     lookupResponse,
     postResponse,
@@ -304,6 +317,8 @@ export default function BBSPage() {
         responses={responses}
         serviceName="掲示板"
       />
+
+      <BatchSection apiBase={API_BASE} config={batchLookupConfig("/bbs")} />
 
       <div className="nostalgic-section">
         <p>

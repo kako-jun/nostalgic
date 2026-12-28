@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import NostalgicLayout from "../components/NostalgicLayout";
 import RankingFeaturesTab from "../components/ranking/RankingFeaturesTab";
 import StepRenderer from "../components/StepRenderer";
+import BatchSection from "../components/sections/BatchSection";
+import { batchLookupConfig } from "../config/services/batchConfigs";
 import { PageFooter } from "../components/common";
 import { highlightPublicId } from "../components/ApiUrlDisplay";
 import { callApi } from "../utils/apiHelpers";
@@ -54,6 +56,7 @@ export default function RankingPage() {
   const [removeResponse, setRemoveResponse] = useState("");
   const [clearResponse, setClearResponse] = useState("");
   const [deleteResponse, setDeleteResponse] = useState("");
+  const [ownerGetResponse, setOwnerGetResponse] = useState("");
   const [updateSettingsResponse, setUpdateSettingsResponse] = useState("");
 
   // Language demo state
@@ -105,9 +108,11 @@ export default function RankingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!publicId || !submitName || !submitScore) return;
+    if (!publicId || !submitScore) return;
 
-    let apiUrl = `${API_BASE}/ranking?action=submit&id=${encodeURIComponent(publicId)}&name=${encodeURIComponent(submitName)}&score=${submitScore}`;
+    let apiUrl = `${API_BASE}/ranking?action=submit&id=${encodeURIComponent(publicId)}`;
+    if (submitName) apiUrl += `&name=${encodeURIComponent(submitName)}`;
+    apiUrl += `&score=${submitScore}`;
     if (submitDisplayScore) apiUrl += `&displayScore=${encodeURIComponent(submitDisplayScore)}`;
 
     await callApi(apiUrl, setSubmitResponse);
@@ -168,7 +173,16 @@ export default function RankingPage() {
     await callApi(apiUrl, setUpdateSettingsResponse);
   };
 
+  const handleOwnerGet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url || !token) return;
+
+    const apiUrl = `${API_BASE}/ranking?action=get&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    await callApi(apiUrl, setOwnerGetResponse);
+  };
+
   const handlers = {
+    handleOwnerGet,
     handleCreate,
     handleLookup,
     handleSubmit,
@@ -181,6 +195,7 @@ export default function RankingPage() {
   };
 
   const responses = {
+    ownerGetResponse,
     createResponse,
     lookupResponse,
     submitResponse,
@@ -223,6 +238,8 @@ export default function RankingPage() {
         responses={responses}
         serviceName="ランキング"
       />
+
+      <BatchSection apiBase={API_BASE} config={batchLookupConfig("/ranking")} />
 
       <div className="nostalgic-section">
         <p>

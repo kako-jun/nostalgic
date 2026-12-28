@@ -1,5 +1,6 @@
 import { GreenParam } from "../../components/ApiUrlDisplay";
 import { API_BASE, COMMON_FIELDS, type StepConfig } from "../commonSteps";
+import { ownerGetStep, sumByPrefixStep } from "./extraSteps";
 
 const ENDPOINT = "/visit";
 
@@ -39,6 +40,8 @@ const createStep: StepConfig = {
 const displayStep: StepConfig = {
   id: "display",
   title: "◆STEP 2: 表示プレビュー◆",
+  description:
+    "&type= で total・today・yesterday・week（7日間）・month（30日間）を選べます。テキストと画像は &digits= でゼロ埋め、画像は &theme= でテーマを指定できます。形式を省略すると JSON です。",
   fields: [{ ...COMMON_FIELDS.publicId }, COMMON_FIELDS.format],
   buttonText: "表示データ取得",
   handlerKey: "handleDisplay",
@@ -86,6 +89,8 @@ const confirmIdStep: StepConfig = {
 const incrementStep: StepConfig = {
   id: "increment",
   title: "◆カウントを増やしたいときは？◆",
+  description:
+    "同じ人は1日1回だけ数えます。&format=（json・text・image、省略時 json）と、&type=・&theme=・&digits= も指定できます。<img> に image 形式の URL を書けば、表示と同時にカウントします。",
   fields: [{ ...COMMON_FIELDS.publicId, required: true }],
   buttonText: "カウント+1",
   handlerKey: "handleIncrement",
@@ -144,7 +149,8 @@ const setStep: StepConfig = {
   buttonText: "値を設定",
   handlerKey: "handleSet",
   responseKey: "setResponse",
-  description: "※カウント値を直接設定します。",
+  description:
+    "※カウント値を直接設定します。set は非推奨です。下の設定更新（update）の value でも同じことができます。",
   buildApiUrl: (values) => {
     const url = values.url || "サイトURL";
     const token = values.token || "オーナートークン";
@@ -167,10 +173,18 @@ const updateSettingsStep: StepConfig = {
   id: "updateSettings",
   title: "◆設定更新◆",
   isOwnerStep: true,
-  description: "カウンターの設定を更新します。",
+  description:
+    "カウンター値（value）と Webhook URL を更新します。どちらか一方は必須です。&webhookUrl= を空にすると解除します。",
   fields: [
     COMMON_FIELDS.url,
     COMMON_FIELDS.token,
+    {
+      name: "updateValue",
+      label: "カウンター値",
+      type: "number",
+      placeholder: "変更しない",
+      width: "20%",
+    },
     {
       name: "webhookUrl",
       label: "Webhook URL",
@@ -186,6 +200,7 @@ const updateSettingsStep: StepConfig = {
     const token = values.token || "オーナートークン";
     const webhookUrl = values.webhookUrl;
     let apiUrl = `${API_BASE}${ENDPOINT}?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (values.updateValue) apiUrl += `&value=${values.updateValue}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
     return apiUrl;
   },
@@ -195,6 +210,11 @@ const updateSettingsStep: StepConfig = {
       {ENDPOINT}?action=update&url=
       <GreenParam>{values.url || "サイトURL"}</GreenParam>
       &token=<GreenParam>{values.token || "オーナートークン"}</GreenParam>
+      {values.updateValue && (
+        <>
+          &value=<GreenParam>{values.updateValue}</GreenParam>
+        </>
+      )}
       {values.webhookUrl && (
         <>
           &webhookUrl=<GreenParam>{values.webhookUrl}</GreenParam>
@@ -241,6 +261,11 @@ export const counterSteps: StepConfig[] = [
   incrementStep,
   getStep,
   setStep,
+  ownerGetStep(
+    "/visit",
+    "url と token で取得すると、各期間のカウントに加えて settings.webhookUrl も返ります。"
+  ),
+  sumByPrefixStep("/visit", "カウント"),
   updateSettingsStep,
   deleteStep,
 ];

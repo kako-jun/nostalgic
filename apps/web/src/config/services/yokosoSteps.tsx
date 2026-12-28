@@ -1,5 +1,6 @@
 import { GreenParam } from "../../components/ApiUrlDisplay";
 import { API_BASE, COMMON_FIELDS, type StepConfig } from "../commonSteps";
+import { ownerGetStep } from "./extraSteps";
 
 const ENDPOINT = "/yokoso";
 
@@ -41,6 +42,8 @@ const avatarField = {
 const createStep: StepConfig = {
   id: "create",
   title: "◆STEP 1: Yokoso作成◆",
+  description:
+    "メッセージはバッジが20文字、カードが140文字まで。名前は30文字まで。アバターは http(s) か data:image の URL です。",
   isOwnerStep: true,
   fields: [
     COMMON_FIELDS.url,
@@ -96,6 +99,7 @@ const createStep: StepConfig = {
 const displayStep: StepConfig = {
   id: "display",
   title: "◆STEP 2: Yokoso表示◆",
+  description: "画像形式のカードは &lang=en で日付の表記が英語向け（月-日-年）になります。",
   fields: [{ ...COMMON_FIELDS.publicId }, COMMON_FIELDS.format],
   buttonText: "表示データ取得",
   handlerKey: "handleDisplay",
@@ -120,7 +124,8 @@ const updateMessageStep: StepConfig = {
   id: "updateMessage",
   title: "◆メッセージを更新したいときは？◆",
   isOwnerStep: true,
-  description: "招き猫のメッセージを更新します。",
+  description:
+    "招き猫のメッセージを更新します。&name=・&avatar=・&webhookUrl= を空にすると解除します。",
   fields: [
     COMMON_FIELDS.url,
     COMMON_FIELDS.token,
@@ -259,6 +264,10 @@ export const yokosoSteps: StepConfig[] = [
   displayStep,
   updateMessageStep,
   getStep,
+  ownerGetStep(
+    "/yokoso",
+    "url と token で取得すると、メッセージに加えて settings.webhookUrl も返ります。"
+  ),
   confirmIdStep,
   deleteStep,
 ];

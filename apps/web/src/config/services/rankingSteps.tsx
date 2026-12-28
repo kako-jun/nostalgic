@@ -1,5 +1,6 @@
 import { GreenParam } from "../../components/ApiUrlDisplay";
 import { API_BASE, COMMON_FIELDS, type StepConfig } from "../commonSteps";
+import { ownerGetStep } from "./extraSteps";
 
 const ENDPOINT = "/ranking";
 
@@ -84,15 +85,16 @@ const createStep: StepConfig = {
 const submitStep: StepConfig = {
   id: "submit",
   title: "◆STEP 2: スコア登録◆",
+  description:
+    "名前を省略すると自動で命名されます。同じ名前は、より良いスコアのときだけ上書きします。同じ人の連続登録は5秒あけてください。",
   fields: [
     { ...COMMON_FIELDS.publicId, required: true },
     {
       name: "submitName",
       label: "名前",
       type: "text",
-      placeholder: "プレイヤー名",
+      placeholder: "省略時は自動命名",
       width: "40%",
-      required: true,
     },
     {
       name: "submitScore",
@@ -115,9 +117,10 @@ const submitStep: StepConfig = {
   responseKey: "submitResponse",
   buildApiUrl: (values) => {
     const id = values.publicId || "公開ID";
-    const name = values.submitName || "名前";
     const score = values.submitScore || "スコア";
-    let apiUrl = `${API_BASE}${ENDPOINT}?action=submit&id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}&score=${score}`;
+    let apiUrl = `${API_BASE}${ENDPOINT}?action=submit&id=${encodeURIComponent(id)}`;
+    if (values.submitName) apiUrl += `&name=${encodeURIComponent(values.submitName)}`;
+    apiUrl += `&score=${score}`;
     if (values.submitDisplayScore)
       apiUrl += `&displayScore=${encodeURIComponent(values.submitDisplayScore)}`;
     return apiUrl;
@@ -127,7 +130,11 @@ const submitStep: StepConfig = {
       {API_BASE}
       {ENDPOINT}?action=submit&id=
       <GreenParam>{values.publicId || "公開ID"}</GreenParam>
-      &name=<GreenParam>{values.submitName || "名前"}</GreenParam>
+      {values.submitName && (
+        <>
+          &name=<GreenParam>{values.submitName}</GreenParam>
+        </>
+      )}
       &score=<GreenParam>{values.submitScore || "スコア"}</GreenParam>
       {values.submitDisplayScore && (
         <>
@@ -142,6 +149,7 @@ const submitStep: StepConfig = {
 const getStep: StepConfig = {
   id: "get",
   title: "◆ランキングデータを取得したいときは？◆",
+  description: "&limit= で件数を指定できます（1〜100、省略時10）。",
   fields: [{ ...COMMON_FIELDS.publicId }],
   buttonText: "データ取得",
   handlerKey: "handleGet",
@@ -187,7 +195,8 @@ const confirmIdStep: StepConfig = {
 const updateStep: StepConfig = {
   id: "update",
   title: "◆スコアを更新したいときは？◆",
-  description: "既存エントリがあれば更新、なければ新規追加（UPSERT）",
+  description:
+    "同じ名前がなければ追加し、あればより良いスコア（降順なら高い、昇順なら低い）のときだけ上書きします。",
   fields: [
     { ...COMMON_FIELDS.publicId, required: true },
     {
@@ -327,9 +336,9 @@ const updateSettingsStep: StepConfig = {
     },
     {
       name: "settingsMax",
-      label: "最大表示数",
+      label: "最大エントリー数",
       type: "number",
-      placeholder: "10",
+      placeholder: "100",
       width: "30%",
     },
     {
@@ -432,6 +441,10 @@ export const rankingSteps: StepConfig[] = [
   updateStep,
   removeStep,
   clearStep,
+  ownerGetStep(
+    "/ranking",
+    "url と token で取得すると、settings.webhookUrl も返ります。&limit= で件数を指定できます（1〜100、省略時10）。"
+  ),
   updateSettingsStep,
   deleteStep,
 ];

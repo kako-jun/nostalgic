@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import NostalgicLayout from "../components/NostalgicLayout";
 import YokosoFeaturesTab from "../components/yokoso/YokosoFeaturesTab";
 import StepRenderer from "../components/StepRenderer";
+import BatchSection from "../components/sections/BatchSection";
+import { batchLookupConfig } from "../config/services/batchConfigs";
 import { PageFooter } from "../components/common";
 import { highlightPublicId } from "../components/ApiUrlDisplay";
 import { callApi, callApiWithFormat } from "../utils/apiHelpers";
@@ -32,6 +34,7 @@ export default function YokosoPage() {
   const [updateResponse, setUpdateResponse] = useState("");
   const [getResponse, setGetResponse] = useState("");
   const [deleteResponse, setDeleteResponse] = useState("");
+  const [ownerGetResponse, setOwnerGetResponse] = useState("");
 
   const [responseType, setResponseType] = useState<"json" | "text" | "svg">("json");
 
@@ -94,6 +97,7 @@ export default function YokosoPage() {
     if (mode) apiUrl += `&mode=${mode}`;
     if (name) apiUrl += `&name=${encodeURIComponent(name)}`;
     if (avatar) apiUrl += `&avatar=${encodeURIComponent(avatar)}`;
+    if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
 
     await callApi(apiUrl, setUpdateResponse);
   };
@@ -114,7 +118,16 @@ export default function YokosoPage() {
     await callApi(apiUrl, setDeleteResponse);
   };
 
+  const handleOwnerGet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url || !token) return;
+
+    const apiUrl = `${API_BASE}/yokoso?action=get&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    await callApi(apiUrl, setOwnerGetResponse);
+  };
+
   const handlers = {
+    handleOwnerGet,
     handleCreate,
     handleLookup,
     handleDisplay,
@@ -124,6 +137,7 @@ export default function YokosoPage() {
   };
 
   const responses = {
+    ownerGetResponse,
     createResponse,
     lookupResponse,
     displayResponse,
@@ -168,6 +182,8 @@ export default function YokosoPage() {
         responseTypes={responseTypes}
         serviceName="Yokoso"
       />
+
+      <BatchSection apiBase={API_BASE} config={batchLookupConfig("/yokoso")} />
 
       <div className="nostalgic-section">
         <p>

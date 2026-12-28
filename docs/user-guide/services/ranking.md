@@ -42,14 +42,17 @@ GET /ranking?action=create&url={URL}&token={TOKEN}&title={TITLE}&maxEntries=100&
 Submit a new score to the ranking (public access).
 
 ```
-GET /ranking?action=submit&id={ID}&name={PLAYER_NAME}&score={SCORE}
+GET /ranking?action=submit&id={ID}&name={PLAYER_NAME}&score={SCORE}&displayScore={TEXT}
 ```
 
 **Parameters:**
 
 - `id` (required): Public ranking ID
-- `name` (required): Player name (max 20 characters)
-- `score` (required): Score value (integer)
+- `name` (optional): Player name. Generated automatically if omitted
+- `score` (required): Score value (number)
+- `displayScore` (optional): Text shown instead of the raw score
+
+An existing name is overwritten only when the new score is better (higher for `desc`, lower for `asc`). The same requester must wait 5 seconds between submissions.
 
 **Response:**
 
@@ -90,7 +93,7 @@ GET /ranking?action=update&url={URL}&token={TOKEN}&title={TITLE}&maxEntries=50&s
 
 At least one of title, maxEntries, sortOrder, or webhookUrl is required.
 
-**Note:** To update player scores, use the `submit` action which handles UPSERT (insert or update).
+**Note:** To update player scores, use the `submit` action (inserts a new name, or overwrites it when the score is better).
 
 **Response:**
 
@@ -403,7 +406,7 @@ await fetch(
 ### Score Management
 
 ```javascript
-// Update player score (submit handles UPSERT - inserts new or updates existing)
+// Update player score (submit inserts a new name, or overwrites it with a better score)
 await fetch(
   "https://api.nostalgic.llll-ll.com/ranking?action=submit&id=mygame-a7b9c3d4&name=Alice&score=1500"
 );
@@ -508,5 +511,3 @@ This prevents TypeScript build errors when using Web Components in React/Next.js
 - Anyone can submit scores using the public ID
 - Owner token required for remove, clear, update, and delete actions
 - Public ID allows read-only access to leaderboard
-- Player names limited to 20 characters
-- Score values are integers only

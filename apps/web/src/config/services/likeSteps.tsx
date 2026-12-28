@@ -1,5 +1,6 @@
 import { GreenParam } from "../../components/ApiUrlDisplay";
 import { API_BASE, COMMON_FIELDS, type StepConfig } from "../commonSteps";
+import { ownerGetStep, sumByPrefixStep } from "./extraSteps";
 
 const ENDPOINT = "/like";
 
@@ -16,12 +17,39 @@ const likeFormatField = {
   ],
 };
 
+const iconOptions = [
+  { value: "heart", label: "heart（♥）" },
+  { value: "star", label: "star（★）" },
+  { value: "thumb", label: "thumb（👍）" },
+  { value: "peta", label: "peta（🐾）" },
+];
+
 // Create step (STEP 1)
 const createStep: StepConfig = {
   id: "create",
   title: "◆STEP 1: いいね作成◆",
   isOwnerStep: true,
-  fields: [COMMON_FIELDS.url, COMMON_FIELDS.token, COMMON_FIELDS.webhookUrl],
+  description:
+    "公開ID（id）は省略すると自動で決まります。指定する場合は英数字・ハイフン・アンダースコアで128文字までです。",
+  fields: [
+    COMMON_FIELDS.url,
+    COMMON_FIELDS.token,
+    {
+      name: "icon",
+      label: "アイコン（オプション）",
+      type: "select",
+      width: "30%",
+      options: [{ value: "", label: "指定なし（heart）" }, ...iconOptions],
+    },
+    {
+      name: "customId",
+      label: "公開ID（オプション）",
+      type: "text",
+      placeholder: "省略時は自動",
+      width: "40%",
+    },
+    COMMON_FIELDS.webhookUrl,
+  ],
   buttonText: "作成",
   handlerKey: "handleCreate",
   responseKey: "createResponse",
@@ -30,6 +58,8 @@ const createStep: StepConfig = {
     const token = values.token || "オーナートークン";
     const webhookUrl = values.webhookUrl;
     let apiUrl = `${API_BASE}${ENDPOINT}?action=create&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (values.icon) apiUrl += `&icon=${values.icon}`;
+    if (values.customId) apiUrl += `&id=${encodeURIComponent(values.customId)}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
     return apiUrl;
   },
@@ -39,6 +69,16 @@ const createStep: StepConfig = {
       {ENDPOINT}?action=create&url=
       <GreenParam>{values.url || "サイトURL"}</GreenParam>
       &token=<GreenParam>{values.token || "オーナートークン"}</GreenParam>
+      {values.icon && (
+        <>
+          &icon=<GreenParam>{values.icon}</GreenParam>
+        </>
+      )}
+      {values.customId && (
+        <>
+          &id=<GreenParam>{values.customId}</GreenParam>
+        </>
+      )}
       {values.webhookUrl && (
         <>
           &webhookUrl=<GreenParam>{encodeURIComponent(values.webhookUrl)}</GreenParam>
@@ -142,10 +182,18 @@ const updateSettingsStep: StepConfig = {
   id: "updateSettings",
   title: "◆設定更新◆",
   isOwnerStep: true,
-  description: "いいねボタンの設定を更新します。",
+  description:
+    "アイコンと Webhook URL を更新します。どちらか一方は必須です。&webhookUrl= を空にすると解除します。",
   fields: [
     COMMON_FIELDS.url,
     COMMON_FIELDS.token,
+    {
+      name: "settingsIcon",
+      label: "アイコン",
+      type: "select",
+      width: "30%",
+      options: [{ value: "", label: "変更しない" }, ...iconOptions],
+    },
     {
       name: "webhookUrl",
       label: "Webhook URL",
@@ -161,6 +209,7 @@ const updateSettingsStep: StepConfig = {
     const token = values.token || "オーナートークン";
     const webhookUrl = values.webhookUrl;
     let apiUrl = `${API_BASE}${ENDPOINT}?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (values.settingsIcon) apiUrl += `&icon=${values.settingsIcon}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
     return apiUrl;
   },
@@ -170,6 +219,11 @@ const updateSettingsStep: StepConfig = {
       {ENDPOINT}?action=update&url=
       <GreenParam>{values.url || "サイトURL"}</GreenParam>
       &token=<GreenParam>{values.token || "オーナートークン"}</GreenParam>
+      {values.settingsIcon && (
+        <>
+          &icon=<GreenParam>{values.settingsIcon}</GreenParam>
+        </>
+      )}
       {values.webhookUrl && (
         <>
           &webhookUrl=<GreenParam>{values.webhookUrl}</GreenParam>
@@ -215,6 +269,11 @@ export const likeSteps: StepConfig[] = [
   confirmIdStep,
   toggleStep,
   getStep,
+  ownerGetStep(
+    "/like",
+    "url と token で取得すると、いいね数に加えて settings（webhookUrl・icon）も返ります。"
+  ),
+  sumByPrefixStep("/like", "いいね数"),
   updateSettingsStep,
   deleteStep,
 ];

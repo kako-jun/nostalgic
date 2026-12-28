@@ -3,6 +3,13 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import NostalgicLayout from "../components/NostalgicLayout";
 import LikeFeaturesTab from "../components/like/LikeFeaturesTab";
 import StepRenderer from "../components/StepRenderer";
+import BatchSection from "../components/sections/BatchSection";
+import {
+  batchCreateConfig,
+  batchGetConfig,
+  batchLookupConfig,
+  batchSumByPrefixConfig,
+} from "../config/services/batchConfigs";
 import { PageFooter } from "../components/common";
 import { highlightPublicId } from "../components/ApiUrlDisplay";
 import { callApi, callApiWithFormat } from "../utils/apiHelpers";
@@ -43,6 +50,9 @@ export default function LikePage() {
   const [token, setToken] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [format, setFormat] = useState("json");
+  const [icon, setIcon] = useState("");
+  const [customId, setCustomId] = useState("");
+  const [settingsIcon, setSettingsIcon] = useState("");
 
   // Response state
   const [createResponse, setCreateResponse] = useState("");
@@ -51,11 +61,10 @@ export default function LikePage() {
   const [toggleResponse, setToggleResponse] = useState("");
   const [getResponse, setGetResponse] = useState("");
   const [deleteResponse, setDeleteResponse] = useState("");
+  const [ownerGetResponse, setOwnerGetResponse] = useState("");
+  const [prefix, setPrefix] = useState("");
+  const [sumByPrefixResponse, setSumByPrefixResponse] = useState("");
   const [updateSettingsResponse, setUpdateSettingsResponse] = useState("");
-  const [batchGetResponse, setBatchGetResponse] = useState("");
-
-  // batchGet state
-  const [batchIds, setBatchIds] = useState("");
 
   const [responseType, setResponseType] = useState<"json" | "text" | "svg">("json");
 
@@ -64,11 +73,15 @@ export default function LikePage() {
 
   // Field values for StepRenderer
   const fieldValues = {
+    prefix: { value: prefix, onChange: setPrefix },
     url: { value: url, onChange: setUrl },
     token: { value: token, onChange: setToken },
     publicId: { value: publicId, onChange: setPublicId },
     webhookUrl: { value: webhookUrl, onChange: setWebhookUrl },
     format: { value: format, onChange: setFormat },
+    icon: { value: icon, onChange: setIcon },
+    customId: { value: customId, onChange: setCustomId },
+    settingsIcon: { value: settingsIcon, onChange: setSettingsIcon },
   };
 
   // Handlers
@@ -77,6 +90,8 @@ export default function LikePage() {
     if (!url || !token) return;
 
     let apiUrl = `${API_BASE}/like?action=create&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (icon) apiUrl += `&icon=${icon}`;
+    if (customId) apiUrl += `&id=${encodeURIComponent(customId)}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
 
     await callApi(apiUrl, setCreateResponse, setPublicId);
@@ -132,36 +147,31 @@ export default function LikePage() {
     if (!url || !token) return;
 
     let apiUrl = `${API_BASE}/like?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (settingsIcon) apiUrl += `&icon=${settingsIcon}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
 
     await callApi(apiUrl, setUpdateSettingsResponse);
   };
 
-  const handleBatchGet = async (e: React.FormEvent) => {
+  const handleOwnerGet = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!batchIds.trim()) return;
+    if (!url || !token) return;
 
-    const ids = batchIds
-      .split(/[,\n]/)
-      .map((id) => id.trim())
-      .filter((id) => id);
+    const apiUrl = `${API_BASE}/like?action=get&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    await callApi(apiUrl, setOwnerGetResponse);
+  };
 
-    if (ids.length === 0) return;
+  const handleSumByPrefix = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prefix) return;
 
-    try {
-      const response = await fetch(`${API_BASE}/like?action=batchGet`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-      const data = await response.json();
-      setBatchGetResponse(JSON.stringify(data, null, 2));
-    } catch (error) {
-      setBatchGetResponse(JSON.stringify({ error: String(error) }, null, 2));
-    }
+    const apiUrl = `${API_BASE}/like?action=sumByPrefix&prefix=${encodeURIComponent(prefix)}`;
+    await callApi(apiUrl, setSumByPrefixResponse);
   };
 
   const handlers = {
+    handleOwnerGet,
+    handleSumByPrefix,
     handleCreate,
     handleConfirmId,
     handleDisplay,
@@ -172,6 +182,8 @@ export default function LikePage() {
   };
 
   const responses = {
+    ownerGetResponse,
+    sumByPrefixResponse,
     createResponse,
     confirmIdResponse,
     displayResponse,
@@ -218,91 +230,10 @@ export default function LikePage() {
         serviceName="いいね"
       />
 
-      <div className="nostalgic-section">
-        <p>
-          <span className="nostalgic-section-title">
-            <b>◆一括取得（batchGet）◆</b>
-          </span>
-        </p>
-        <p
-          style={{
-            backgroundColor: "#fff3cd",
-            border: "1px solid #ffc107",
-            padding: "8px 12px",
-            borderRadius: "4px",
-            marginBottom: "10px",
-          }}
-        >
-          ⚠️ <b>POSTメソッド必須</b> -
-          これは唯一POSTを使用するアクションです。一覧ページで大量のいいね数を1回のリクエストで取得できます。
-        </p>
-        <form onSubmit={handleBatchGet}>
-          <div style={{ marginBottom: "10px" }}>
-            <label style={{ display: "block", marginBottom: "5px", fontWeight: "bold" }}>
-              公開IDリスト（カンマまたは改行で区切り）:
-            </label>
-            <textarea
-              value={batchIds}
-              onChange={(e) => setBatchIds(e.target.value)}
-              placeholder={"id-1, id-2, id-3\nまたは\nid-1\nid-2\nid-3"}
-              style={{
-                width: "100%",
-                height: "80px",
-                padding: "8px",
-                fontFamily: "monospace",
-                fontSize: "14px",
-                border: "1px solid #666",
-                resize: "vertical",
-              }}
-            />
-          </div>
-          <div style={{ marginBottom: "10px" }}>
-            <button
-              type="submit"
-              style={{
-                padding: "8px 16px",
-                backgroundColor: "#2196F3",
-                color: "#fff",
-                border: "none",
-                cursor: "pointer",
-                fontWeight: "bold",
-              }}
-            >
-              一括取得（POST）
-            </button>
-          </div>
-        </form>
-        <div style={{ marginBottom: "10px" }}>
-          <p style={{ fontSize: "12px", color: "#666", marginBottom: "5px" }}>API URL:</p>
-          <code
-            style={{
-              display: "block",
-              backgroundColor: "#f0f0f0",
-              padding: "8px",
-              fontSize: "12px",
-              wordBreak: "break-all",
-            }}
-          >
-            POST {API_BASE}/like?action=batchGet
-            <br />
-            Body: {"{"} &quot;ids&quot;: [&quot;id-1&quot;, &quot;id-2&quot;, ...] {"}"}
-          </code>
-        </div>
-        {batchGetResponse && (
-          <pre
-            style={{
-              backgroundColor: "#1e1e1e",
-              color: "#d4d4d4",
-              padding: "10px",
-              overflow: "auto",
-              fontSize: "12px",
-              maxHeight: "200px",
-            }}
-          >
-            {batchGetResponse}
-          </pre>
-        )}
-      </div>
+      <BatchSection apiBase={API_BASE} config={batchGetConfig("/like", "いいね数")} />
+      <BatchSection apiBase={API_BASE} config={batchSumByPrefixConfig("/like")} />
+      <BatchSection apiBase={API_BASE} config={batchCreateConfig("/like")} />
+      <BatchSection apiBase={API_BASE} config={batchLookupConfig("/like")} />
 
       <div className="nostalgic-section">
         <p>

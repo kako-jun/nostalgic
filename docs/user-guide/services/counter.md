@@ -110,9 +110,9 @@ GET /visit?action=get&id={ID}&type={TYPE}&theme={THEME}&format={FORMAT}
     - `nixie`: Nixie tube style (orange glow)
     - `dots_f`: Pixel art style (FF5-like)
 - `format` (optional): Response format
-  - `image` (default): SVG image
+  - `json` (default): JSON data
+  - `image`: SVG image
   - `text`: Plain text number (no styling)
-  - `json`: JSON data
 - `digits` (optional): Zero-padding digits (only when specified, for both image and text formats)
 
 **Response:**
@@ -138,15 +138,18 @@ GET /visit?action=get&url={URL}&token={TOKEN}
 
 ```json
 {
-  "id": "yoursite-a7b9c3d4",
-  "url": "https://yoursite.com",
-  "total": 100,
-  "today": 5,
-  "yesterday": 10,
-  "week": 42,
-  "month": 100,
-  "settings": {
-    "webhookUrl": "https://hooks.example.com/notify"
+  "success": true,
+  "data": {
+    "id": "yoursite-a7b9c3d4",
+    "url": "https://yoursite.com",
+    "total": 100,
+    "today": 5,
+    "yesterday": 10,
+    "week": 42,
+    "month": 100,
+    "settings": {
+      "webhookUrl": "https://hooks.example.com/notify"
+    }
   }
 }
 ```
@@ -244,21 +247,33 @@ GET /visit?action=update&url={URL}&token={TOKEN}&value=12345&webhookUrl={WEBHOOK
 - `value` (optional): New total value (0 or positive number)
 - `webhookUrl` (optional): Webhook URL (empty string to remove)
 
-Only specify the parameters you want to change.
+Only specify the parameters you want to change. At least one of `value` or `webhookUrl` is required.
 
 **Response:**
 
 ```json
 {
-  "id": "yoursite-a7b9c3d4",
-  "url": "https://yoursite.com",
-  "total": 12345,
-  "today": 0,
-  "yesterday": 0,
-  "week": 0,
-  "month": 0
+  "success": true,
+  "data": {
+    "id": "yoursite-a7b9c3d4",
+    "total": 12345,
+    "today": 0,
+    "yesterday": 0,
+    "week": 0,
+    "month": 0
+  }
 }
 ```
+
+### set
+
+Deprecated: use `update` with `value` instead (owner only).
+
+```
+GET /visit?action=set&url={URL}&token={TOKEN}&value=12345
+```
+
+`url`, `token`, and `value` (0 or positive number) are required. The response has the same shape as `update`.
 
 ### delete
 
@@ -407,7 +422,8 @@ Content-Type: application/json
 **Request Body:**
 
 - `token` (required): Owner token (8-16 characters)
-- `items` (required): Array of `{id, url}` objects (max 100)
+- `items` (required): Array of `{id, url}` objects (max 100). `id`: alphanumeric, hyphens, underscores, up to 128 characters. `url`: must start with `https://`
+- Browsers can call this only from `llll-ll.com` sites and localhost (server-side callers are not restricted)
 
 **Response:**
 
