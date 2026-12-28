@@ -13,13 +13,15 @@ All actions accept GET with query parameters — you can run any of them straigh
 Create a new like button.
 
 ```
-GET /like?action=create&url={URL}&token={TOKEN}&webhookUrl={WEBHOOK_URL}
+GET /like?action=create&url={URL}&token={TOKEN}&icon={ICON}&id={CUSTOM_ID}&webhookUrl={WEBHOOK_URL}
 ```
 
 **Parameters:**
 
 - `url` (required): Target URL for like button
 - `token` (required): Owner token (8-16 characters)
+- `icon` (optional): `heart` (default), `star`, `thumb`, `peta`
+- `id` (optional): Custom public ID (alphanumeric, hyphens, underscores, up to 128 characters; generated from the URL if omitted)
 - `webhookUrl` (optional): Webhook URL for event notifications
 
 **Response:**
@@ -84,7 +86,8 @@ GET /like?action=get&id={ID}&format={FORMAT}
   "data": {
     "id": "yoursite-a7b9c3d4",
     "total": 5,
-    "liked": false
+    "liked": false,
+    "icon": "heart"
   }
 }
 ```
@@ -121,7 +124,8 @@ GET /like?action=get&url={URL}&token={TOKEN}
     "total": 5,
     "liked": false,
     "settings": {
-      "webhookUrl": "https://hooks.example.com/notify"
+      "webhookUrl": "https://hooks.example.com/notify",
+      "icon": "heart"
     }
   }
 }
@@ -210,14 +214,17 @@ Body: { "urls": ["https://a.example", "https://b.example"], "token": "your-token
 Update settings (owner only).
 
 ```
-GET /like?action=update&url={URL}&token={TOKEN}&webhookUrl={WEBHOOK_URL}
+GET /like?action=update&url={URL}&token={TOKEN}&icon={ICON}&webhookUrl={WEBHOOK_URL}
 ```
 
 **Parameters:**
 
 - `url` (required): Target URL
 - `token` (required): Owner token
-- `webhookUrl` (required): Webhook URL (empty string to remove)
+- `icon` (optional): `heart`, `star`, `thumb`, `peta`
+- `webhookUrl` (optional): Webhook URL (empty string to remove)
+
+At least one of `icon` or `webhookUrl` is required.
 
 **Response:**
 
@@ -253,6 +260,28 @@ GET /like?action=delete&url={URL}&token={TOKEN}
   "message": "Like service deleted"
 }
 ```
+
+### batchCreate
+
+> **⚠️ POST Method Required** - This action requires POST because it takes an array payload.
+
+Create multiple like buttons with IDs you choose. Existing IDs/URLs are skipped.
+
+```
+POST /like?action=batchCreate
+Content-Type: application/json
+
+{
+  "token": "your-secret",
+  "items": [{ "id": "page-1", "url": "https://example.com/page1" }]
+}
+```
+
+- `token` (required): Owner token (8-16 characters)
+- `items` (required): Array of `{id, url}` objects (max 100). `id`: alphanumeric, hyphens, underscores, up to 128 characters. `url`: must start with `https://`
+- Browsers on sites other than `llll-ll.com` and localhost cannot read the response (this does not prevent the write itself)
+
+**Response:** `{ "success": true, "created": 1, "skipped": 0 }`
 
 ### sumByPrefix
 
@@ -464,12 +493,12 @@ const response = await fetch(
   "https://api.nostalgic.llll-ll.com/like?action=toggle&id=myblog-a7b9c3d4"
 );
 const data = await response.json();
-console.log("User liked:", data.userLiked, "Total:", data.total);
+console.log("User liked:", data.data.liked, "Total:", data.data.total);
 
 // Get current state
 const current = await fetch("https://api.nostalgic.llll-ll.com/like?action=get&id=myblog-a7b9c3d4");
 const state = await current.json();
-console.log("Current likes:", state.total);
+console.log("Current likes:", state.data.total);
 ```
 
 ## Features

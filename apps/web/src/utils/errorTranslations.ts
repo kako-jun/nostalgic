@@ -108,7 +108,7 @@ const errorTranslations: Record<string, string> = {
   // Ranking サービス
   "Ranking not found": "ランキングが見つかりません",
   "Ranking already exists for this URL": "このURLにはすでにランキングが存在します",
-  "id, name, and score are required": "ID、名前、スコアが必要です",
+  "id and score are required": "IDとスコアが必要です",
   "score must be a number": "スコアは数値で入力してください",
   "url, token, and name are required": "URL、トークン、名前が必要です",
 };

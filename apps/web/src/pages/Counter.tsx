@@ -3,6 +3,13 @@ import { useLocation } from "react-router-dom";
 import NostalgicLayout from "../components/NostalgicLayout";
 import CounterFeaturesTab from "../components/counter/CounterFeaturesTab";
 import StepRenderer from "../components/StepRenderer";
+import BatchSection from "../components/sections/BatchSection";
+import {
+  batchCreateConfig,
+  batchGetConfig,
+  batchLookupConfig,
+  batchSumByPrefixConfig,
+} from "../config/services/batchConfigs";
 import { PageFooter } from "../components/common";
 import { highlightPublicId } from "../components/ApiUrlDisplay";
 import { callApi, callApiWithFormat } from "../utils/apiHelpers";
@@ -21,6 +28,7 @@ export default function CounterPage() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [format, setFormat] = useState("json");
   const [setValue, setSetValue] = useState("");
+  const [updateValue, setUpdateValue] = useState("");
 
   // Response state
   const [createResponse, setCreateResponse] = useState("");
@@ -30,6 +38,9 @@ export default function CounterPage() {
   const [getResponse, setGetResponse] = useState("");
   const [setResponse, setSetResponse] = useState("");
   const [deleteResponse, setDeleteResponse] = useState("");
+  const [ownerGetResponse, setOwnerGetResponse] = useState("");
+  const [prefix, setPrefix] = useState("");
+  const [sumByPrefixResponse, setSumByPrefixResponse] = useState("");
   const [updateSettingsResponse, setUpdateSettingsResponse] = useState("");
 
   const [responseType, setResponseType] = useState<"json" | "text" | "svg">("json");
@@ -39,12 +50,14 @@ export default function CounterPage() {
 
   // Field values for StepRenderer
   const fieldValues = {
+    prefix: { value: prefix, onChange: setPrefix },
     url: { value: url, onChange: setUrl },
     token: { value: token, onChange: setToken },
     publicId: { value: publicId, onChange: setPublicId },
     webhookUrl: { value: webhookUrl, onChange: setWebhookUrl },
     format: { value: format, onChange: setFormat },
     setValue: { value: setValue, onChange: setSetValue },
+    updateValue: { value: updateValue, onChange: setUpdateValue },
   };
 
   // Handlers
@@ -116,12 +129,33 @@ export default function CounterPage() {
     if (!url || !token) return;
 
     let apiUrl = `${API_BASE}/visit?action=update&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    if (updateValue) apiUrl += `&value=${updateValue}`;
     if (webhookUrl) apiUrl += `&webhookUrl=${encodeURIComponent(webhookUrl)}`;
 
     await callApi(apiUrl, setUpdateSettingsResponse);
+    // 残った値で次の更新がカウントを巻き戻さないようにする
+    setUpdateValue("");
+  };
+
+  const handleOwnerGet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url || !token) return;
+
+    const apiUrl = `${API_BASE}/visit?action=get&url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+    await callApi(apiUrl, setOwnerGetResponse);
+  };
+
+  const handleSumByPrefix = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prefix) return;
+
+    const apiUrl = `${API_BASE}/visit?action=sumByPrefix&prefix=${encodeURIComponent(prefix)}`;
+    await callApi(apiUrl, setSumByPrefixResponse);
   };
 
   const handlers = {
+    handleOwnerGet,
+    handleSumByPrefix,
     handleCreate,
     handleConfirmId,
     handleDisplay,
@@ -133,6 +167,8 @@ export default function CounterPage() {
   };
 
   const responses = {
+    ownerGetResponse,
+    sumByPrefixResponse,
     createResponse,
     confirmIdResponse,
     displayResponse,
@@ -179,6 +215,11 @@ export default function CounterPage() {
         responseTypes={responseTypes}
         serviceName="カウンター"
       />
+
+      <BatchSection apiBase={API_BASE} config={batchGetConfig("/visit", "カウント")} />
+      <BatchSection apiBase={API_BASE} config={batchSumByPrefixConfig("/visit")} />
+      <BatchSection apiBase={API_BASE} config={batchCreateConfig("/visit")} />
+      <BatchSection apiBase={API_BASE} config={batchLookupConfig("/visit")} />
 
       <div className="nostalgic-section">
         <p>

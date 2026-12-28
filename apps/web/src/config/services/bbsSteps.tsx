@@ -1,5 +1,6 @@
 import { GreenParam } from "../../components/ApiUrlDisplay";
 import { API_BASE, COMMON_FIELDS, type StepConfig } from "../commonSteps";
+import { ownerGetStep } from "./extraSteps";
 
 const ENDPOINT = "/bbs";
 
@@ -7,6 +8,8 @@ const ENDPOINT = "/bbs";
 const createStep: StepConfig = {
   id: "create",
   title: "◆STEP 1: 掲示板作成◆",
+  description:
+    "セレクトは作成時にも指定できます（standardSelectLabel・standardSelectOptions・incrementalSelectLabel・incrementalSelectOptions・emoteSelectLabel・emoteSelectOptions。選択肢はカンマ区切り）。",
   isOwnerStep: true,
   fields: [
     COMMON_FIELDS.url,
@@ -81,6 +84,8 @@ const createStep: StepConfig = {
 const postStep: StepConfig = {
   id: "post",
   title: "◆ メッセージ投稿 ◆",
+  description:
+    "メッセージは420文字まで（超えるとエラー）。投稿者名は20文字まで（超えた分は切り捨て）。同じ人の連続投稿は10秒あけてください。",
   fields: [
     { ...COMMON_FIELDS.publicId, required: true },
     {
@@ -160,6 +165,8 @@ const postStep: StepConfig = {
 const getStep: StepConfig = {
   id: "get",
   title: "◆ BBS取得 ◆",
+  description:
+    "&limit= で件数を指定できます（省略時100、最大1000）。&format=image で SVG 画像になります（limit は省略時3・最大10、&width= は240〜1200で省略時400）。",
   fields: [{ ...COMMON_FIELDS.publicId }],
   buttonText: "取得",
   handlerKey: "handleGet",
@@ -390,7 +397,8 @@ const updateSettingsStep: StepConfig = {
   id: "updateSettings",
   title: "◆ 設定更新 ◆",
   isOwnerStep: true,
-  description: "掲示板の設定を更新します。",
+  description:
+    "掲示板の設定を更新します。1項目以上が必須です。&webhookUrl= やセレクトのラベルを空にすると解除します。",
   fields: [
     COMMON_FIELDS.url,
     COMMON_FIELDS.token,
@@ -454,7 +462,7 @@ const updateSettingsStep: StepConfig = {
       name: "emoteSelectOptions",
       label: "アイコン選択肢",
       type: "text",
-      placeholder: "😊,😢,😡（カンマ区切り）",
+      placeholder: "画像URL（カンマ区切り、最大9個）",
     },
   ],
   buttonText: "更新",
@@ -569,6 +577,10 @@ export const bbsSteps: StepConfig[] = [
   updateAuthorStep,
   removeAuthorStep,
   clearStep,
+  ownerGetStep(
+    "/bbs",
+    "url と token で取得すると、settings.webhookUrl も返ります。&limit= で件数を指定できます（省略時100、最大1000）。"
+  ),
   updateSettingsStep,
   deleteStep,
 ];
