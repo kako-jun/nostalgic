@@ -175,7 +175,7 @@ GET /ranking?action=get&id={ID}&limit={LIMIT}
 **Parameters:**
 
 - `id` (required): Public ranking ID
-- `limit` (optional): Number of entries to return (1-100, default: 10)
+- `limit` (optional): Number of entries to return (1-100, default: 10). Out-of-range values are clamped to the range.
 
 **Response:**
 
@@ -219,7 +219,7 @@ GET /ranking?action=get&url={URL}&token={TOKEN}&limit=10
 
 - `url` (required): Target URL
 - `token` (required): Owner token
-- `limit` (optional): Number of entries to return (1-100, default: 10)
+- `limit` (optional): Number of entries to return (1-100, default: 10). Out-of-range values are clamped to the range.
 
 **Response:**
 

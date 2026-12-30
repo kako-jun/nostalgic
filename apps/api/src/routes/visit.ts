@@ -880,79 +880,111 @@ function generateShieldsBadgeSVG(label: string, value: string, valueColor: strin
 }
 
 // === Image Theme Definitions ===
-// Each theme contains SVG content for digits 0-9
-// Placeholder: replace with actual SVG paths/content
+// 各テーマの数字は、docs/development/counter-image-system.md の仕様どおり
+// SVG の図形・文字としてコード内で描画する（外部画像データは使わない）。
+
 type ImageThemeConfig = {
   width: number;
   height: number;
-  digits: Record<string, string>;
+  renderDigit: (digit: string) => string;
 };
 
+// --- mahjong: 麻雀牌（萬子）。アイボリーの牌に赤い漢数字＋黒い「萬」 ---
+const MAHJONG_NUMERALS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
+function renderMahjongDigit(digit: string): string {
+  const numeral = MAHJONG_NUMERALS[Number(digit)] ?? "";
+  return `<rect x="1.5" y="1.5" width="29" height="37" rx="4" fill="#fffaf0" stroke="#8a8a7a" stroke-width="1"/>
+<rect x="4.5" y="4.5" width="23" height="31" rx="2" fill="none" stroke="#d8d2bd" stroke-width="0.75"/>
+<text x="16" y="18" text-anchor="middle" font-family="'Hiragino Mincho ProN', 'Yu Mincho', serif" font-size="13" font-weight="bold" fill="#c0271c">${numeral}</text>
+<text x="16" y="34" text-anchor="middle" font-family="'Hiragino Mincho ProN', 'Yu Mincho', serif" font-size="13" font-weight="bold" fill="#222222">萬</text>`;
+}
+
+// --- segment: 7セグメントLED。消灯セグメントも薄く見せる ---
+const SEGMENT_POINTS: Record<string, string> = {
+  a: "6,4 18,4 20,6 18,8 6,8 4,6",
+  b: "20,7 22,9 22,17 20,19 18,17 18,9",
+  c: "20,21 22,23 22,31 20,33 18,31 18,23",
+  d: "6,32 18,32 20,34 18,36 6,36 4,34",
+  e: "4,21 6,23 6,31 4,33 2,31 2,23",
+  f: "4,7 6,9 6,17 4,19 2,17 2,9",
+  g: "6,18 18,18 20,20 18,22 6,22 4,20",
+};
+
+const SEGMENT_DIGITS: Record<string, string> = {
+  "0": "abcdef",
+  "1": "bc",
+  "2": "abged",
+  "3": "abgcd",
+  "4": "fgbc",
+  "5": "afgcd",
+  "6": "afgced",
+  "7": "abc",
+  "8": "abcdefg",
+  "9": "abfgcd",
+};
+
+function renderSegmentDigit(digit: string): string {
+  const lit = SEGMENT_DIGITS[digit] ?? "";
+  const segments = Object.entries(SEGMENT_POINTS)
+    .map(
+      ([name, points]) =>
+        `<polygon points="${points}" fill="${lit.includes(name) ? "#ff3131" : "#33161a"}"/>`
+    )
+    .join("");
+  return `<rect width="24" height="40" fill="#141414"/>${segments}`;
+}
+
+// --- nixie: ニキシー管。オレンジのグローとガラス管の反射 ---
+function renderNixieDigit(digit: string): string {
+  const mesh = [7, 12, 17, 22]
+    .map((x) => `<line x1="${x}" y1="3" x2="${x}" y2="37" stroke="#ffffff" stroke-opacity="0.05"/>`)
+    .join("");
+  return `<rect x="2" y="1" width="24" height="38" rx="7" fill="#140b06" stroke="#5a4632" stroke-width="1"/>
+${mesh}
+<text x="14" y="29" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="none" stroke="#ff7b00" stroke-width="2.5" opacity="0.45">${digit}</text>
+<text x="14" y="29" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="#ffb347">${digit}</text>
+<ellipse cx="9" cy="10" rx="3" ry="7" fill="#ffffff" opacity="0.12"/>`;
+}
+
+// --- dots_f: ドット絵。3x5 のドットフォントを白文字＋黒縁で描く ---
+const DOTS_FONT: Record<string, string[]> = {
+  "0": ["111", "101", "101", "101", "111"],
+  "1": ["010", "010", "010", "010", "010"],
+  "2": ["111", "001", "111", "100", "111"],
+  "3": ["111", "001", "111", "001", "111"],
+  "4": ["101", "101", "111", "001", "001"],
+  "5": ["111", "100", "111", "001", "111"],
+  "6": ["111", "100", "111", "101", "111"],
+  "7": ["111", "001", "001", "010", "010"],
+  "8": ["111", "101", "111", "101", "111"],
+  "9": ["111", "101", "111", "001", "111"],
+};
+
+function renderDotsDigit(digit: string): string {
+  const rows = DOTS_FONT[digit] ?? [];
+  const cell = 4;
+  const offsetX = 2;
+  const offsetY = 2;
+  let black = "";
+  let white = "";
+  rows.forEach((row, y) => {
+    row.split("").forEach((bit, x) => {
+      if (bit !== "1") return;
+      const px = offsetX + x * cell;
+      const py = offsetY + y * cell;
+      black += `<rect x="${px}" y="${py}" width="${cell}" height="${cell}" fill="#000000"/>`;
+      white += `<rect x="${px + 0.7}" y="${py + 0.7}" width="${cell - 1.4}" height="${cell - 1.4}" fill="#ffffff"/>`;
+    });
+  });
+  return black + white;
+}
+
 const IMAGE_THEMES: Record<string, ImageThemeConfig> = {
-  mahjong: {
-    width: 32,
-    height: 40,
-    digits: {
-      "0": `<image href="data:image/webp;base64,"/>`,
-      "1": `<image href="data:image/webp;base64,"/>`,
-      "2": `<image href="data:image/webp;base64,"/>`,
-      "3": `<image href="data:image/webp;base64,"/>`,
-      "4": `<image href="data:image/webp;base64,"/>`,
-      "5": `<image href="data:image/webp;base64,"/>`,
-      "6": `<image href="data:image/webp;base64,"/>`,
-      "7": `<image href="data:image/webp;base64,"/>`,
-      "8": `<image href="data:image/webp;base64,"/>`,
-      "9": `<image href="data:image/webp;base64,"/>`,
-    },
-  },
-  segment: {
-    width: 24,
-    height: 40,
-    digits: {
-      "0": `<image href="data:image/webp;base64,"/>`,
-      "1": `<image href="data:image/webp;base64,"/>`,
-      "2": `<image href="data:image/webp;base64,"/>`,
-      "3": `<image href="data:image/webp;base64,"/>`,
-      "4": `<image href="data:image/webp;base64,"/>`,
-      "5": `<image href="data:image/webp;base64,"/>`,
-      "6": `<image href="data:image/webp;base64,"/>`,
-      "7": `<image href="data:image/webp;base64,"/>`,
-      "8": `<image href="data:image/webp;base64,"/>`,
-      "9": `<image href="data:image/webp;base64,"/>`,
-    },
-  },
-  nixie: {
-    width: 28,
-    height: 40,
-    digits: {
-      "0": `<image href="data:image/webp;base64,"/>`,
-      "1": `<image href="data:image/webp;base64,"/>`,
-      "2": `<image href="data:image/webp;base64,"/>`,
-      "3": `<image href="data:image/webp;base64,"/>`,
-      "4": `<image href="data:image/webp;base64,"/>`,
-      "5": `<image href="data:image/webp;base64,"/>`,
-      "6": `<image href="data:image/webp;base64,"/>`,
-      "7": `<image href="data:image/webp;base64,"/>`,
-      "8": `<image href="data:image/webp;base64,"/>`,
-      "9": `<image href="data:image/webp;base64,"/>`,
-    },
-  },
-  dots_f: {
-    width: 16,
-    height: 24,
-    digits: {
-      "0": `<image href="data:image/webp;base64,"/>`,
-      "1": `<image href="data:image/webp;base64,"/>`,
-      "2": `<image href="data:image/webp;base64,"/>`,
-      "3": `<image href="data:image/webp;base64,"/>`,
-      "4": `<image href="data:image/webp;base64,"/>`,
-      "5": `<image href="data:image/webp;base64,"/>`,
-      "6": `<image href="data:image/webp;base64,"/>`,
-      "7": `<image href="data:image/webp;base64,"/>`,
-      "8": `<image href="data:image/webp;base64,"/>`,
-      "9": `<image href="data:image/webp;base64,"/>`,
-    },
-  },
+  mahjong: { width: 32, height: 40, renderDigit: renderMahjongDigit },
+  segment: { width: 24, height: 40, renderDigit: renderSegmentDigit },
+  nixie: { width: 28, height: 40, renderDigit: renderNixieDigit },
+  dots_f: { width: 16, height: 24, renderDigit: renderDotsDigit },
 };
 
 const IMAGE_THEME_NAMES = Object.keys(IMAGE_THEMES);
@@ -967,13 +999,13 @@ function generateImageCounterSVG(value: string, theme: string): string {
     return generateCounterSVG(value, "dark");
   }
 
-  const { width: digitWidth, height, digits } = config;
+  const { width: digitWidth, height, renderDigit } = config;
   const totalWidth = value.length * digitWidth;
 
   const digitSvgs = value
     .split("")
     .map((char, index) => {
-      const digitContent = digits[char] || "";
+      const digitContent = /^\d$/.test(char) ? renderDigit(char) : "";
       const x = index * digitWidth;
       return `<g transform="translate(${x}, 0)">${digitContent}</g>`;
     })

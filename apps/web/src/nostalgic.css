@@ -67,6 +67,8 @@ body {
   border-bottom: 3px double #808080 !important;
   min-height: 67px !important;
   box-sizing: border-box !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: center !important;
@@ -79,6 +81,14 @@ body {
   margin: 15px 0 !important;
   padding: 10px 15px 15px 15px !important;
   background-color: #f0f0f0 !important;
+}
+
+/* コードブロック（埋め込みコード等）は狭い画面でも枠内で折り返す */
+.nostalgic-section pre {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 /* カウンターセクション */
@@ -315,6 +325,13 @@ p {
 
   .nostalgic-content-area {
     margin-left: 0 !important;
+  }
+
+  /* タイトルバー: メニューボタンと重ならないよう左右に余白を取り、文字も少し小さく */
+  .nostalgic-title-bar {
+    font-size: 18px !important;
+    padding-left: 44px !important;
+    padding-right: 44px !important;
   }
 
   .nostalgic-mobile-overlay {
