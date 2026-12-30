@@ -128,6 +128,37 @@ test("ranking: limit=-1 は無制限にならず上限の範囲に収まる", as
 
   const huge = await call(rankingApp, env, `/?action=get&id=${id}&limit=1000`);
   assert.equal((huge.json().data.entries as unknown[]).length, 3);
+
+  // 境界値: 空・非数値はデフォルト（全件）、0 は下限の1件、小数は切り捨て
+  const empty = await call(rankingApp, env, `/?action=get&id=${id}&limit=`);
+  assert.equal((empty.json().data.entries as unknown[]).length, 3);
+  const notNumber = await call(rankingApp, env, `/?action=get&id=${id}&limit=abc`);
+  assert.equal((notNumber.json().data.entries as unknown[]).length, 3);
+  const zero = await call(rankingApp, env, `/?action=get&id=${id}&limit=0`);
+  assert.equal((zero.json().data.entries as unknown[]).length, 1);
+  const fraction = await call(rankingApp, env, `/?action=get&id=${id}&limit=2.9`);
+  assert.equal((fraction.json().data.entries as unknown[]).length, 2);
+});
+
+test("ranking: limit の上限は100（105件あっても100件まで）", async () => {
+  const { db, sqlite } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: "test-secret" };
+  const url = "https://example.com/limit-max";
+  const created = await call(
+    rankingApp,
+    env,
+    `/?action=create&url=${encodeURIComponent(url)}&token=${TOKEN}`
+  );
+  const id = created.json().id as string;
+  for (let i = 1; i <= 105; i++) {
+    sqlite
+      .prepare(
+        "INSERT INTO ranking_scores (service_id, name, score, display_score, unique_id, created_at) VALUES (?, ?, ?, NULL, '', datetime('now'))"
+      )
+      .run(`ranking:${id}:scores`, `p${i}`, i);
+  }
+  const res = await call(rankingApp, env, `/?action=get&id=${id}&limit=1000`);
+  assert.equal((res.json().data.entries as unknown[]).length, 100);
 });
 
 test("bbs: limit=-1 は無制限にならず上限の範囲に収まる", async () => {
@@ -155,6 +186,18 @@ test("bbs: limit=-1 は無制限にならず上限の範囲に収まる", async 
 
   const two = await call(bbsApp, env, `/?action=get&id=${id}&limit=2`);
   assert.equal((two.json().data.messages as unknown[]).length, 2);
+
+  // 空の limit はデフォルト（全件）
+  const empty = await call(bbsApp, env, `/?action=get&id=${id}&limit=`);
+  assert.equal((empty.json().data.messages as unknown[]).length, 3);
+
+  // 画像形式の limit も同様に丸まる（-1 で全件出ない、空でデフォルト3件）
+  const imageNegative = await call(bbsApp, env, `/?action=get&id=${id}&format=image&limit=-1`);
+  assert.equal(imageNegative.status, 200);
+  assert.ok(imageNegative.text.includes("msg1"));
+  assert.ok(!imageNegative.text.includes("msg2"));
+  const imageEmpty = await call(bbsApp, env, `/?action=get&id=${id}&format=image&limit=`);
+  assert.ok(imageEmpty.text.includes("msg3"));
 });
 
 test("counter: 画像テーマ4種が空でない数字SVGを返し、数字ごとに描画が変わる", async () => {
@@ -198,4 +241,75 @@ test("counter: 画像テーマ4種が空でない数字SVGを返し、数字ご�
   await call(visitApp, env, `/?action=set&url=${encodeURIComponent(url)}&token=${TOKEN}&value=2`);
   const two = await call(visitApp, env, `/?action=get&id=${id}&format=image&theme=segment`);
   assert.notEqual(one.text, two.text);
+});
+
+test("counter: 画像テーマの字形が数字ごとに正しい", async () => {
+  const { db } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: "test-secret" };
+  const url = "https://example.com/counter-glyphs";
+  const created = await call(
+    visitApp,
+    env,
+    `/?action=create&url=${encodeURIComponent(url)}&token=${TOKEN}`
+  );
+  const id = created.json().id as string;
+  const svgFor = async (theme: string, value: number) => {
+    await call(
+      visitApp,
+      env,
+      `/?action=set&url=${encodeURIComponent(url)}&token=${TOKEN}&value=${value}`
+    );
+    const res = await call(visitApp, env, `/?action=get&id=${id}&format=image&theme=${theme}`);
+    return res.text;
+  };
+
+  // mahjong: 漢数字（零〜九）＋萬
+  const numerals = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+  for (let d = 0; d <= 9; d++) {
+    const svg = await svgFor("mahjong", d);
+    assert.ok(svg.includes(`>${numerals[d]}</text>`), `mahjong ${d}`);
+    assert.ok(svg.includes(">萬</text>"), `mahjong ${d} 萬`);
+  }
+
+  // segment: 点灯セグメント数（標準7セグメントのパターン）
+  const litCounts: Record<number, number> = {
+    0: 6,
+    1: 2,
+    2: 5,
+    3: 5,
+    4: 4,
+    5: 5,
+    6: 6,
+    7: 3,
+    8: 7,
+    9: 6,
+  };
+  for (let d = 0; d <= 9; d++) {
+    const svg = await svgFor("segment", d);
+    assert.equal((svg.match(/#ff3131/g) || []).length, litCounts[d], `segment ${d}`);
+  }
+
+  // dots_f: 白ドットの数 = 3x5フォントの点灯数
+  const dotCounts: Record<number, number> = {
+    0: 12,
+    1: 5,
+    2: 11,
+    3: 11,
+    4: 9,
+    5: 11,
+    6: 12,
+    7: 7,
+    8: 13,
+    9: 12,
+  };
+  for (let d = 0; d <= 9; d++) {
+    const svg = await svgFor("dots_f", d);
+    assert.equal((svg.match(/#ffffff/g) || []).length, dotCounts[d], `dots_f ${d}`);
+  }
+
+  // nixie: 数字そのものが管の中に描かれる
+  for (let d = 0; d <= 9; d++) {
+    const svg = await svgFor("nixie", d);
+    assert.ok(svg.includes(`>${d}</text>`), `nixie ${d}`);
+  }
 });

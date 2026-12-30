@@ -150,7 +150,9 @@ async function verifyOwnerToken(
  */
 function parseRankingLimit(raw: string | undefined): number {
   const parsed = Number(raw);
-  if (raw === undefined || Number.isNaN(parsed)) return RANKING.LIMIT.DEFAULT;
+  if (raw === undefined || raw.trim() === "" || Number.isNaN(parsed)) {
+    return RANKING.LIMIT.DEFAULT;
+  }
   return Math.min(Math.max(Math.trunc(parsed), RANKING.LIMIT.MIN), RANKING.LIMIT.MAX);
 }
 
@@ -586,13 +588,15 @@ async function handleRankingAction(c: AppContext) {
       .run();
 
     // 削除後の一覧もランキングの設定（sortOrder）に合わせる
-    const metadata = JSON.parse((ranking as RankingRecord).metadata || "{}");
-    const entries = await getTopEntries(
-      db,
-      id,
-      RANKING.LIMIT.DEFAULT,
-      metadata.sortOrder || "desc"
-    );
+    // metadata が壊れていても削除自体は進めたいので、読めなければ既定の降順にする
+    let sortOrder: "asc" | "desc" = "desc";
+    try {
+      const metadata = JSON.parse((ranking as RankingRecord).metadata || "{}");
+      if (metadata.sortOrder === "asc") sortOrder = "asc";
+    } catch {
+      // 既定の降順のまま
+    }
+    const entries = await getTopEntries(db, id, RANKING.LIMIT.DEFAULT, sortOrder);
     return c.json({ success: true, data: { id, entries, removed: name } });
   }
 

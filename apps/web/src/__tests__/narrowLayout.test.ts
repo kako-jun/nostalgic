@@ -40,6 +40,8 @@ describe("幅390でのはみ出し対策", () => {
   });
 
   test("ランキングの言語切り替えデモの各枠は縮小できる", () => {
-    expect(rankingPage).toContain('minWidth: 0, maxWidth: "100%"');
+    // Light / Dark / Retro の3枠すべてに付いていること
+    const count = rankingPage.split('minWidth: 0, maxWidth: "100%"').length - 1;
+    expect(count).toBe(3);
   });
 });

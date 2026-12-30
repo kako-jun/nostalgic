@@ -69,7 +69,7 @@ async function getBBSByUrl(db: D1Database, url: string) {
  */
 function parseLimit(raw: string | undefined, defaultValue: number, max: number): number {
   const parsed = Number(raw);
-  if (raw === undefined || Number.isNaN(parsed)) return defaultValue;
+  if (raw === undefined || raw.trim() === "" || Number.isNaN(parsed)) return defaultValue;
   return Math.min(Math.max(Math.trunc(parsed), 1), max);
 }
 
