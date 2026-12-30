@@ -134,6 +134,8 @@ test("ranking: limit=-1 は無制限にならず上限の範囲に収まる", as
   assert.equal((empty.json().data.entries as unknown[]).length, 3);
   const notNumber = await call(rankingApp, env, `/?action=get&id=${id}&limit=abc`);
   assert.equal((notNumber.json().data.entries as unknown[]).length, 3);
+  const blank = await call(rankingApp, env, `/?action=get&id=${id}&limit=%20`);
+  assert.equal((blank.json().data.entries as unknown[]).length, 3);
   const zero = await call(rankingApp, env, `/?action=get&id=${id}&limit=0`);
   assert.equal((zero.json().data.entries as unknown[]).length, 1);
   const fraction = await call(rankingApp, env, `/?action=get&id=${id}&limit=2.9`);
@@ -187,9 +189,11 @@ test("bbs: limit=-1 は無制限にならず上限の範囲に収まる", async 
   const two = await call(bbsApp, env, `/?action=get&id=${id}&limit=2`);
   assert.equal((two.json().data.messages as unknown[]).length, 2);
 
-  // 空の limit はデフォルト（全件）
+  // 空・空白の limit はデフォルト（全件）
   const empty = await call(bbsApp, env, `/?action=get&id=${id}&limit=`);
   assert.equal((empty.json().data.messages as unknown[]).length, 3);
+  const blank = await call(bbsApp, env, `/?action=get&id=${id}&limit=%20`);
+  assert.equal((blank.json().data.messages as unknown[]).length, 3);
 
   // 画像形式の limit も同様に丸まる（-1 で全件出ない、空でデフォルト3件）
   const imageNegative = await call(bbsApp, env, `/?action=get&id=${id}&format=image&limit=-1`);
@@ -307,9 +311,43 @@ test("counter: 画像テーマの字形が数字ごとに正しい", async () =>
     assert.equal((svg.match(/#ffffff/g) || []).length, dotCounts[d], `dots_f ${d}`);
   }
 
-  // nixie: 数字そのものが管の中に描かれる
+  // nixie: 数字そのものが管の中に描かれる（輪郭と塗りの2層とも同じ数字）
   for (let d = 0; d <= 9; d++) {
     const svg = await svgFor("nixie", d);
-    assert.ok(svg.includes(`>${d}</text>`), `nixie ${d}`);
+    assert.equal((svg.match(new RegExp(`>${d}</text>`, "g")) || []).length, 2, `nixie ${d}`);
   }
+});
+
+test("ranking: remove は metadata が壊れていても削除でき、降順で返す", async () => {
+  const { db, sqlite } = makeDb();
+  const env = { DB: db, USER_HASH_SECRET: "test-secret" };
+  const url = "https://example.com/broken-meta";
+  const created = await call(
+    rankingApp,
+    env,
+    `/?action=create&url=${encodeURIComponent(url)}&token=${TOKEN}&sortOrder=asc`
+  );
+  const id = created.json().id as string;
+  for (const [name, score] of [
+    ["a", 30],
+    ["b", 10],
+  ] as const) {
+    sqlite
+      .prepare(
+        "INSERT INTO ranking_scores (service_id, name, score, display_score, unique_id, created_at) VALUES (?, ?, ?, NULL, '', datetime('now'))"
+      )
+      .run(`ranking:${id}:scores`, name, score);
+  }
+  sqlite.prepare("UPDATE services SET metadata = 'not-json' WHERE id = ?").run(`ranking:${id}`);
+
+  const removed = await call(
+    rankingApp,
+    env,
+    `/?action=remove&url=${encodeURIComponent(url)}&token=${TOKEN}&name=b`
+  );
+  assert.equal(removed.status, 200);
+  assert.deepEqual(
+    (removed.json().data.entries as { name: string }[]).map((e) => e.name),
+    ["a"]
+  );
 });
