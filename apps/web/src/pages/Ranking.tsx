@@ -346,7 +346,7 @@ export default function RankingPage() {
               flexWrap: "wrap",
             }}
           >
-            <div style={{ textAlign: "center" }}>
+            <div style={{ textAlign: "center", minWidth: 0, maxWidth: "100%" }}>
               <p style={{ fontSize: "12px", marginBottom: "5px" }}>Light</p>
               <nostalgic-ranking
                 id="nostalgic-5e577b5b"
@@ -355,7 +355,7 @@ export default function RankingPage() {
                 lang={demoLang || undefined}
               />
             </div>
-            <div style={{ textAlign: "center" }}>
+            <div style={{ textAlign: "center", minWidth: 0, maxWidth: "100%" }}>
               <p style={{ fontSize: "12px", marginBottom: "5px" }}>Dark</p>
               <nostalgic-ranking
                 id="nostalgic-5e577b5b"
@@ -364,7 +364,7 @@ export default function RankingPage() {
                 lang={demoLang || undefined}
               />
             </div>
-            <div style={{ textAlign: "center" }}>
+            <div style={{ textAlign: "center", minWidth: 0, maxWidth: "100%" }}>
               <p style={{ fontSize: "12px", marginBottom: "5px" }}>Retro</p>
               <nostalgic-ranking
                 id="nostalgic-5e577b5b"

@@ -232,7 +232,7 @@ GET /bbs?action=get&id={ID}&limit={LIMIT}&format={FORMAT}&width={WIDTH}
 **Parameters:**
 
 - `id` (required): Public BBS ID
-- `limit` (optional): Number of messages to return (default: 100, max: 1000; for image format: default 3, max 10)
+- `limit` (optional): Number of messages to return (1-1000, default: 100; for image format: 1-10, default 3). Out-of-range values are clamped to the range.
 - `format` (optional): Response format (`json` default, `image`)
 - `width` (optional): SVG width for `format=image` (default: 400, min: 240, max: 1200)
 
@@ -299,7 +299,7 @@ GET /bbs?action=get&url={URL}&token={TOKEN}&limit=100
 
 - `url` (required): Target URL
 - `token` (required): Owner token
-- `limit` (optional): Number of messages to return (default: 100, max: 1000)
+- `limit` (optional): Number of messages to return (1-1000, default: 100). Out-of-range values are clamped to the range.
 
 **Response:**
 

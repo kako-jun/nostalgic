@@ -143,6 +143,19 @@ async function verifyOwnerToken(
   return await verifyToken(token, row.token_hash);
 }
 
+/**
+ * limit パラメータを説明どおりの範囲（RANKING.LIMIT.MIN〜MAX）に収める。
+ * -1 のような負値は SQL の LIMIT -1（無制限）として漏らさない。
+ * 数値でない場合はデフォルト値を使う。
+ */
+function parseRankingLimit(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (raw === undefined || raw.trim() === "" || Number.isNaN(parsed)) {
+    return RANKING.LIMIT.DEFAULT;
+  }
+  return Math.min(Math.max(Math.trunc(parsed), RANKING.LIMIT.MIN), RANKING.LIMIT.MAX);
+}
+
 // === Routes ===
 //
 // 「URL を組み立てるだけで全操作できる」昔の Web の再現がプロダクト思想のため、
@@ -177,7 +190,7 @@ async function handleRankingAction(c: AppContext) {
   if (action === "get") {
     const url = getParam("url");
     const token = getParam("token");
-    const limit = Math.min(Number(getParam("limit")) || RANKING.LIMIT.DEFAULT, RANKING.LIMIT.MAX);
+    const limit = parseRankingLimit(getParam("limit"));
 
     // Owner mode (url + token) - returns settings including webhookUrl
     if (url && token) {
@@ -574,7 +587,16 @@ async function handleRankingAction(c: AppContext) {
       .bind(`ranking:${id}:scores`, name)
       .run();
 
-    const entries = await getTopEntries(db, id, RANKING.LIMIT.DEFAULT);
+    // 削除後の一覧もランキングの設定（sortOrder）に合わせる
+    // metadata が壊れていても削除自体は進めたいので、読めなければ既定の降順にする
+    let sortOrder: "asc" | "desc" = "desc";
+    try {
+      const metadata = JSON.parse((ranking as RankingRecord).metadata || "{}");
+      if (metadata.sortOrder === "asc") sortOrder = "asc";
+    } catch {
+      // 既定の降順のまま
+    }
+    const entries = await getTopEntries(db, id, RANKING.LIMIT.DEFAULT, sortOrder);
     return c.json({ success: true, data: { id, entries, removed: name } });
   }
 

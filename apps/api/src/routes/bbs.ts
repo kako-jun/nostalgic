@@ -63,6 +63,17 @@ async function getBBSByUrl(db: D1Database, url: string) {
 }
 
 /**
+ * limit パラメータを説明どおりの範囲（1〜max）に収める。
+ * -1 のような負値は SQL の LIMIT -1（無制限）として漏らさない。
+ * 数値でない場合はデフォルト値を使う。
+ */
+function parseLimit(raw: string | undefined, defaultValue: number, max: number): number {
+  const parsed = Number(raw);
+  if (raw === undefined || raw.trim() === "" || Number.isNaN(parsed)) return defaultValue;
+  return Math.min(Math.max(Math.trunc(parsed), 1), max);
+}
+
+/**
  * 応答用のメッセージ一覧。投稿者の識別値は外に出さず、
  * 閲覧者自身の投稿かどうか（isOwn）だけを返す。
  */
@@ -156,7 +167,7 @@ async function handleBBSAction(c: AppContext) {
   if (action === "get") {
     const url = getParam("url");
     const token = getParam("token");
-    const limit = Math.min(Number(getParam("limit")) || 100, 1000);
+    const limit = parseLimit(getParam("limit"), 100, 1000);
 
     // Owner mode (url + token) - returns settings including webhookUrl
     if (url && token) {
@@ -219,7 +230,7 @@ async function handleBBSAction(c: AppContext) {
 
     // 画像形式で返す場合（GitHub README用）
     if (format === "image") {
-      const imageLimit = Math.min(Number(getParam("limit")) || 3, 10);
+      const imageLimit = parseLimit(getParam("limit"), 3, 10);
       const imageWidth = clampImageWidth(getParam("width"));
       const messages = await getMessages(db, id, null, imageLimit);
       const totalMessages = await getMessageCount(db, id);

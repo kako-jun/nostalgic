@@ -217,7 +217,10 @@ class NostalgicRanking extends HTMLElement {
             padding: 10px;
             border-radius: 4px;
             box-shadow: 3px 3px 0px #333;
-            min-width: 300px;
+            /* 狭い画面（幅390等）で枠からはみ出さないよう固定の最小幅は持たない */
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
           }
           .loading {
             color: #666;
