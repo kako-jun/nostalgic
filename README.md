@@ -2,12 +2,20 @@
 
 _[日本語版はこちら](README.ja.md)_
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 <p>
   <a href="https://nostalgic.llll-ll.com"><img src="https://api.nostalgic.llll-ll.com/visit?action=increment&id=github-0a30fd16&format=image&theme=github" alt="Visitors" align="middle"></a>
   <a href="https://nostalgic.llll-ll.com/yokoso"><img src="https://api.nostalgic.llll-ll.com/yokoso?action=get&id=github-0a30fd16&format=image" alt="Welcome" align="middle"></a>
 </p>
 
+<p>
+  <a href="https://idle-agent-hub.llll-ll.com/"><img src="https://idle-agent-hub.llll-ll.com/badge/navy.webp" width="160" alt="Spare tokens? (idle-agent-hub)"></a>
+</p>
+
 A comprehensive nostalgic web tools platform that brings back the 90s internet culture with modern technology. Five essential services that used to be on every personal homepage: Counter, Like, Ranking, BBS, and Yokoso.
+
+Site: <https://nostalgic.llll-ll.com>
 
 ## ✨ Services
 
@@ -182,28 +190,6 @@ Inspired by 1990s web culture, but with modern best practices:
 | **BBS**     | `create`, `post`, `update`, `remove`, `clear`, `get`, `delete`   | Message board               |
 | **Yokoso**  | `create`, `update`, `get`, `delete`                              | Lucky cat widget            |
 
-## 📖 Documentation
-
-### API Documentation
-
-- **[Complete API Reference](docs/api.md)** - Full API documentation for all services
-- **[Japanese API Documentation](docs/api_ja.md)** - APIドキュメント（日本語）
-
-### Service-Specific Guides
-
-- **[Counter Service](docs/services/counter.md)** - Visitor counter implementation
-- **[Like Service](docs/services/like.md)** - Like/unlike button functionality
-- **[Ranking Service](docs/services/ranking.md)** - Leaderboard and scoring
-- **[BBS Service](docs/services/bbs.md)** - Message board system
-
-### Customization
-
-- **[Customization Guide](docs/customization.md)** - Themes, styling, and configuration
-
-### Live Demo
-
-- **[Interactive Demo](https://nostalgic.llll-ll.com)** - Try it on our nostalgic homepage
-
 ## 🛡️ Security & Privacy
 
 ### What data we collect and store:
@@ -227,13 +213,47 @@ Inspired by 1990s web culture, but with modern best practices:
 - User identification via temporary IP+UserAgent hash
 - Author verification for message editing/removal
 
-## 📜 License
+## 📖 Documentation
 
-MIT License - feel free to use, modify, and distribute.
+### API Documentation
 
-## 🌟 Contributing
+- **[Complete API Reference](docs/user-guide/api.md)** - Full API documentation for all services
 
-Issues and pull requests are welcome! Let's bring back the nostalgic web together.
+### Service-Specific Guides
+
+- **[Counter Service](docs/user-guide/services/counter.md)** - Visitor counter implementation
+- **[Like Service](docs/user-guide/services/like.md)** - Like/unlike button functionality
+- **[Ranking Service](docs/user-guide/services/ranking.md)** - Leaderboard and scoring
+- **[BBS Service](docs/user-guide/services/bbs.md)** - Message board system
+
+### Customization
+
+- **[Customization Guide](docs/user-guide/customization.md)** - Themes, styling, and configuration
+
+### Live Demo
+
+- **[Interactive Demo](https://nostalgic.llll-ll.com)** - Try it on our nostalgic homepage
+
+## Contributing
+
+Issues and pull requests are welcome. Contributions are under the MIT License.
+
+Let's bring back the nostalgic web together.
+
+## Author
+
+kako-jun
+
+- <https://llll-ll.com>
+- <https://github.com/kako-jun>
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
+
+Feel free to use, modify, and distribute.
+
+Third-party materials (code, fonts, images, data) remain under their own licenses.
 
 ---
 

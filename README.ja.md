@@ -2,12 +2,20 @@
 
 _[English version here](README.md)_
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 <p>
   <a href="https://nostalgic.llll-ll.com"><img src="https://api.nostalgic.llll-ll.com/visit?action=increment&id=github-0a30fd16&format=image&theme=github" alt="Visitors" align="middle"></a>
   <a href="https://nostalgic.llll-ll.com/yokoso"><img src="https://api.nostalgic.llll-ll.com/yokoso?action=get&id=github-0a30fd16&format=image" alt="Welcome" align="middle"></a>
 </p>
 
+<p>
+  <a href="https://idle-agent-hub.llll-ll.com/"><img src="https://idle-agent-hub.llll-ll.com/badge/navy.webp" width="160" alt="Spare tokens? (idle-agent-hub)"></a>
+</p>
+
 90年代のインターネット文化から懐かしいWebツール（カウンター・いいね・ランキング・BBS・招き猫）を最新技術で復活させた総合プラットフォームです。昔の個人ホームページに必須だった5つのサービスを現代に蘇らせました。
+
+公開サイト: <https://nostalgic.llll-ll.com>
 
 ## ✨ サービス
 
@@ -170,28 +178,6 @@ https://api.nostalgic.llll-ll.com/yokoso?action=create&url=https://yoursite.com&
 | **BBS**     | `create`, `post`, `update`, `remove`, `clear`, `get`   | メッセージボード       |
 | **Yokoso**  | `create`, `update`, `get`                              | 招き猫ウィジェット     |
 
-## 📖 ドキュメント
-
-### APIドキュメント
-
-- **[完全APIリファレンス](docs/api_ja.md)** - 全サービスの完全なAPIドキュメント
-- **[English API Documentation](docs/api.md)** - Complete API documentation (English)
-
-### サービス別ガイド
-
-- **[カウンターサービス](docs/services/counter_ja.md)** - 訪問者カウンターの実装
-- **[いいねサービス](docs/services/like_ja.md)** - いいね/取り消しボタン機能
-- **[ランキングサービス](docs/services/ranking_ja.md)** - リーダーボードとスコア管理
-- **[BBSサービス](docs/services/bbs_ja.md)** - メッセージボードシステム
-
-### カスタマイズ
-
-- **[カスタマイズガイド](docs/customization.md)** - テーマ、スタイル、設定方法
-
-### ライブデモ
-
-- **[インタラクティブデモ](https://nostalgic.llll-ll.com)** - 懐かしいホームページでお試しください
-
 ## 🛡️ セキュリティとプライバシー
 
 ### 収集・保存するデータ:
@@ -215,13 +201,47 @@ https://api.nostalgic.llll-ll.com/yokoso?action=create&url=https://yoursite.com&
 - 一時的なIP+UserAgentハッシュによるユーザー識別
 - メッセージ編集/削除のための投稿者確認
 
-## 📜 ライセンス
+## 📖 ドキュメント
 
-MIT License - 自由に使用、変更、配布できます。
+### APIドキュメント
 
-## 🌟 コントリビュート
+- **[English API Documentation](docs/user-guide/api.md)** - Complete API documentation (English)
 
-Issue や Pull Request を歓迎します！一緒に懐かしいWebを復活させましょう。
+### サービス別ガイド
+
+- **[カウンターサービス](docs/user-guide/services/counter.md)** - 訪問者カウンターの実装
+- **[いいねサービス](docs/user-guide/services/like.md)** - いいね/取り消しボタン機能
+- **[ランキングサービス](docs/user-guide/services/ranking.md)** - リーダーボードとスコア管理
+- **[BBSサービス](docs/user-guide/services/bbs.md)** - メッセージボードシステム
+
+### カスタマイズ
+
+- **[カスタマイズガイド](docs/user-guide/customization.md)** - テーマ、スタイル、設定方法
+
+### ライブデモ
+
+- **[インタラクティブデモ](https://nostalgic.llll-ll.com)** - 懐かしいホームページでお試しください
+
+## コントリビュート
+
+Issue と Pull Request を歓迎します。コントリビューションは MIT License の下で扱います。
+
+一緒に懐かしいWebを復活させましょう。
+
+## 作者
+
+kako-jun
+
+- <https://llll-ll.com>
+- <https://github.com/kako-jun>
+
+## ライセンス
+
+MIT License。詳細は [LICENSE](LICENSE) を参照してください。
+
+自由に使用、変更、配布できます。
+
+第三者の素材（コード・フォント・画像・データ）は、それぞれのライセンスに従います。
 
 ---
 
